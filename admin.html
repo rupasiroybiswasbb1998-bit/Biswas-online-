@@ -31,6 +31,9 @@ input[type=checkbox]{width:20px;height:20px;margin:0}
 .chip{border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:20px;padding:5px 14px;font:inherit}.chip.on{background:var(--pri);color:var(--on);border-color:var(--pri)}
 .q{width:84px;flex:none;text-align:right}
 .g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.thumb{width:56px;height:56px;border-radius:8px;background:var(--soft);display:grid;place-items:center;font-size:24px;overflow:hidden;flex:none}
+.thumb img{width:100%;height:100%;object-fit:cover}
+label.btn{display:inline-block;cursor:pointer}
 a{color:var(--pri);font-weight:600}
 nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--bd);padding-bottom:env(safe-area-inset-bottom,0px);z-index:6}
 nav button{flex:1;background:none;border:0;color:var(--mut);font:inherit;padding:10px 0}nav button.on{color:var(--pri);font-weight:700}
@@ -38,7 +41,7 @@ nav button{flex:1;background:none;border:0;color:var(--mut);font:inherit;padding
 </style>
 </head>
 <body>
-<header><h1>🛠 অ্যাডমিন</h1><button id="lo" onclick="logout()" style="display:none">লগআউট</button></header>
+<header><h1>🛠 অ্যাডমিন <small style="color:#9aa3b8">v2</small></h1><div><button id="bell" onclick="toggleBell()" style="display:none">🔔 বন্ধ</button> <button id="lo" onclick="logout()" style="display:none">লগআউট</button></div></header>
 <main id="app"><div style="text-align:center;padding:40px;color:var(--mut)">লোড হচ্ছে…</div></main>
 <nav id="nav" style="display:none"></nav>
 <div id="toast"></div>
@@ -47,7 +50,7 @@ const sb=supabase.createClient('https://rfkwqzdbqzfyrlqkukib.supabase.co','sb_pu
 const U={kg:'কেজি',g:'গ্রাম',piece:'টি',litre:'লিটার',pack:'প্যাক'};
 const ST={placed:'নতুন অর্ডার',confirmed:'নিশ্চিত',packing:'প্যাক হচ্ছে',out_for_delivery:'ডেলিভারিতে',delivered:'ডেলিভারি হয়েছে',cancelled:'বাতিল'};
 const NEXT={placed:['confirmed','অর্ডার নিশ্চিত করুন'],confirmed:['packing','প্যাকিং শুরু'],packing:['out_for_delivery','ডেলিভারিতে পাঠান'],out_for_delivery:['delivered','ডেলিভারি হয়েছে']};
-let A={user:null,admin:false,tab:'orders',flt:'active',orders:[],prods:[],cats:[],set:{}};
+let A={prevNew:null,sound:false,user:null,admin:false,tab:'orders',flt:'active',orders:[],prods:[],cats:[],set:{}};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const bn=s=>String(s).replace(/\d/g,d=>'০১২৩৪৫৬৭৮৯'[d]);
@@ -63,6 +66,7 @@ async function loadAll(){
     sb.from('delivery_settings').select('*').eq('id',1).maybeSingle()]);
   A.orders=o.data||[];A.prods=p.data||[];A.cats=c.data||[];A.set=s.data||{};
   if(o.error)toast(o.error.message);
+  checkNew();
 }
 function nav(){
   const n=A.orders.filter(o=>o.status==='placed').length;
@@ -123,30 +127,75 @@ async function cancelOrder(id){
   }
   await refresh();
 }
+const unitOpts=sel=>Object.keys(U).map(k=>`<option value="${k}" ${k===sel?'selected':''}>${U[k]}</option>`).join('');
+function prodCard(p){
+  const id=p.id,u=U[p.unit];
+  return `<div class="card"><div class="sp" style="justify-content:flex-start;gap:12px"><div class="thumb">${p.image_url?`<img src="${esc(p.image_url)}" alt="">`:'🖼'}</div>
+  <label class="btn s" style="margin:0">📷 ${p.image_url?'ছবি বদলান':'ছবি যোগ করুন'}<input type="file" accept="image/*" hidden onchange="upImg('${id}',this)"></label>
+  <label style="margin-left:auto"><small>চালু</small> <input type="checkbox" id="ac_${id}" ${p.is_active?'checked':''}></label></div>
+  <input id="nb_${id}" placeholder="বাংলা নাম" value="${esc(p.name_bn||'')}"><input id="ne_${id}" placeholder="ইংরেজি নাম" value="${esc(p.name_en)}">
+  <div class="g2"><label><small>ক্যাটাগরি</small><select id="ct_${id}">${A.cats.map(c=>`<option value="${c.id}" ${c.id===p.category_id?'selected':''}>${esc(c.name_bn||c.name_en)}</option>`).join('')}</select></label>
+  <label><small>একক</small><select id="un_${id}">${unitOpts(p.unit)}</select></label></div>
+  <div class="g2"><label><small>দাম (₹ প্রতি ${u})</small><input id="pr_${id}" type="number" step="0.01" value="${p.price}"></label><label><small>MRP (ঐচ্ছিক)</small><input id="mp_${id}" type="number" step="0.01" value="${p.mrp==null?'':p.mrp}"></label></div>
+  <div class="g2"><label><small>স্টক (${u})</small><input id="sk_${id}" type="number" step="0.01" value="${p.stock}"></label><label><small>ন্যূনতম পরিমাণ</small><input id="mq_${id}" type="number" step="0.01" value="${p.min_qty}"></label></div>
+  <label><small>কতটা করে বাড়বে</small><input id="stp_${id}" type="number" step="0.01" value="${p.step}"></label>
+  <button class="btn" onclick="saveProd('${id}')">সেভ করুন</button><button class="btn d" onclick="delProd('${id}')">মুছুন</button></div>`;
+}
 function vProds(){
-  return A.prods.map(p=>`<div class="card"><div class="sp"><b>${esc(p.name_bn||p.name_en)}</b><label><small>চালু</small> <input type="checkbox" id="ac_${p.id}" ${p.is_active?'checked':''}></label></div>
-  <div class="g2"><label><small>দাম (₹ / ${U[p.unit]})</small><input id="pr_${p.id}" type="number" step="0.01" value="${p.price}"></label><label><small>স্টক (${U[p.unit]})</small><input id="sk_${p.id}" type="number" step="0.01" value="${p.stock}"></label></div>
-  <button class="btn s" onclick="saveProd('${p.id}')">সেভ করুন</button></div>`).join('')+`
-  <div class="card"><h3>নতুন পণ্য</h3>
+  return A.prods.map(prodCard).join('')+`
+  <div class="card"><h3>নতুন পণ্য যোগ করুন</h3>
   <select id="n_cat">${A.cats.map(c=>`<option value="${c.id}">${esc(c.name_bn||c.name_en)}</option>`).join('')}</select>
   <input id="n_bn" placeholder="বাংলা নাম"><input id="n_en" placeholder="ইংরেজি নাম">
-  <select id="n_un">${Object.keys(U).map(k=>`<option value="${k}">${U[k]}</option>`).join('')}</select>
+  <select id="n_un">${unitOpts('piece')}</select>
   <div class="g2"><input id="n_mq" type="number" step="0.01" placeholder="ন্যূনতম পরিমাণ (যেমন ০.৫)" value="1"><input id="n_st" type="number" step="0.01" placeholder="কতটা করে বাড়বে" value="1"></div>
   <div class="g2"><input id="n_pr" type="number" step="0.01" placeholder="দাম"><input id="n_mrp" type="number" step="0.01" placeholder="MRP (ঐচ্ছিক)"></div>
   <input id="n_sk" type="number" step="0.01" placeholder="স্টক">
-  <button class="btn big" onclick="addProd()">পণ্য যোগ করুন</button></div>`;
+  <button class="btn big" onclick="addProd()">পণ্য যোগ করুন</button><small>ছবি দিতে পণ্য যোগ করার পর তালিকা থেকে ছবি যোগ করুন।</small></div>`;
+}
+function shrink(file,max=700){return new Promise((res,rej)=>{
+  const img=new Image(),u=URL.createObjectURL(file);
+  img.onload=()=>{const r=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement('canvas');
+    c.width=Math.round(img.width*r);c.height=Math.round(img.height*r);
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);
+    c.toBlob(b=>b?res(b):rej(new Error('ছবি প্রসেস করা যায়নি')),'image/jpeg',.8)};
+  img.onerror=()=>rej(new Error('ছবি পড়া যায়নি'));img.src=u})}
+async function upImg(id,inp){
+  const f=inp.files[0];if(!f)return;toast('ছবি আপলোড হচ্ছে…');
+  try{
+    const b=await shrink(f),path=`${id}-${Date.now()}.jpg`;
+    const up=await sb.storage.from('product-images').upload(path,b,{contentType:'image/jpeg'});
+    if(up.error)throw up.error;
+    const url=sb.storage.from('product-images').getPublicUrl(path).data.publicUrl;
+    const r=await sb.from('products').update({image_url:url}).eq('id',id);
+    if(r.error)throw r.error;
+    await loadAll();render();toast('ছবি যোগ হয়েছে ✅');
+  }catch(e){toast(e.message||'আপলোড করা যায়নি')}
 }
 async function saveProd(id){
-  const price=parseFloat($('#pr_'+id).value),stock=parseFloat($('#sk_'+id).value);
-  if(isNaN(price)||isNaN(stock))return toast('দাম ও স্টক ঠিকমতো লিখুন');
-  if(fail(await sb.from('products').update({price,stock,is_active:$('#ac_'+id).checked}).eq('id',id)))return;
-  await refresh();toast('সেভ হয়েছে ✅');
+  const v=k=>$('#'+k+'_'+id).value.trim(),f=k=>parseFloat($('#'+k+'_'+id).value);
+  if(!v('ne')||isNaN(f('pr'))||isNaN(f('sk'))||!(f('mq')>0)||!(f('stp')>0))return toast('নাম, দাম, স্টক, ন্যূনতম পরিমাণ ও বাড়ার ধাপ ঠিকমতো লিখুন');
+  const r=await sb.from('products').update({name_en:v('ne'),name_bn:v('nb')||null,category_id:v('ct'),unit:v('un'),price:f('pr'),mrp:isNaN(f('mp'))?null:f('mp'),stock:f('sk'),min_qty:f('mq'),step:f('stp'),is_active:$('#ac_'+id).checked}).eq('id',id);
+  if(fail(r))return;await loadAll();render();toast('সেভ হয়েছে ✅');
+}
+async function delProd(id){
+  if(!confirm('পণ্যটি মুছে ফেলবেন?'))return;
+  const r=await sb.from('products').delete().eq('id',id);
+  if(r.error)return toast('যে পণ্যের অর্ডার হয়ে গেছে তা মোছা যায় না। "চালু" টিক তুলে সেভ করে লুকিয়ে রাখুন।');
+  await loadAll();render();toast('মুছে গেছে');
 }
 async function addProd(){
   const v=id=>$('#'+id).value.trim(),f=id=>parseFloat($('#'+id).value);
   if(!v('n_en')||isNaN(f('n_pr'))||isNaN(f('n_sk')))return toast('ইংরেজি নাম, দাম ও স্টক দিন');
   const r=await sb.from('products').insert({category_id:v('n_cat'),name_en:v('n_en'),name_bn:v('n_bn')||null,unit:v('n_un'),min_qty:f('n_mq')||1,step:f('n_st')||1,price:f('n_pr'),mrp:isNaN(f('n_mrp'))?null:f('n_mrp'),stock:f('n_sk')});
-  if(fail(r))return;await refresh();toast('পণ্য যোগ হয়েছে ✅');
+  if(fail(r))return;await loadAll();render();toast('পণ্য যোগ হয়েছে ✅');
+}
+let ac;
+function beep(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();[0,.3,.6].forEach(t=>{const o=ac.createOscillator(),g=ac.createGain();o.connect(g);g.connect(ac.destination);o.frequency.value=880;g.gain.value=.3;o.start(ac.currentTime+t);o.stop(ac.currentTime+t+.18)});if(navigator.vibrate)navigator.vibrate([300,150,300])}catch(e){}}
+function toggleBell(){A.sound=!A.sound;$('#bell').textContent=A.sound?'🔔 চালু':'🔔 বন্ধ';if(A.sound){beep();toast('নতুন অর্ডার এলে আওয়াজ হবে (পেজ খোলা রাখুন)')}}
+function checkNew(){
+  const n=A.orders.filter(o=>o.status==='placed').length;
+  if(A.prevNew!==null&&n>A.prevNew){toast('🔔 নতুন অর্ডার এসেছে!');if(A.sound)beep()}
+  A.prevNew=n;document.title=(n?'('+n+') ':'')+'অ্যাডমিন';
 }
 function vSet(){
   const s=A.set;
@@ -154,16 +203,17 @@ function vSet(){
   <label><small>ন্যূনতম অর্ডার (₹)</small><input id="s_min" type="number" value="${s.min_order}"></label>
   <label><small>ডেলিভারি চার্জ (₹)</small><input id="s_fee" type="number" value="${s.delivery_fee}"></label>
   <label><small>এর বেশি অর্ডারে ডেলিভারি ফ্রি (₹)</small><input id="s_free" type="number" value="${s.free_delivery_above}"></label>
+  <label><small>UPI ID (যেমন name@upi), কাস্টমার এই ID-তে পে করবে</small><input id="s_upi" value="${esc(s.upi_id||'')}" placeholder="name@upi"></label>
   <button class="btn big" onclick="saveSet()">সেভ করুন</button></div>`;
 }
 async function saveSet(){
   const f=id=>parseFloat($('#'+id).value);
   if(isNaN(f('s_min'))||isNaN(f('s_fee'))||isNaN(f('s_free')))return toast('সংখ্যা ঠিকমতো লিখুন');
-  if(fail(await sb.from('delivery_settings').update({is_open:$('#s_open').checked,min_order:f('s_min'),delivery_fee:f('s_fee'),free_delivery_above:f('s_free')}).eq('id',1)))return;
+  if(fail(await sb.from('delivery_settings').update({is_open:$('#s_open').checked,min_order:f('s_min'),delivery_fee:f('s_fee'),free_delivery_above:f('s_free'),upi_id:$('#s_upi').value.trim()||null}).eq('id',1)))return;
   await refresh();toast('সেভ হয়েছে ✅');
 }
 function render(){
-  $('#lo').style.display=A.user?'':'none';
+  $('#lo').style.display=$('#bell').style.display=A.user?'':'none';
   if(!A.user){$('#nav').style.display='none';$('#app').innerHTML=vLogin();return}
   if(!A.admin){$('#nav').style.display='none';$('#app').innerHTML=`<div class="card"><h3>এই অ্যাকাউন্ট অ্যাডমিন নয়</h3><p>${esc(A.user.email)} কে অ্যাডমিন করতে Supabase SQL Editor-এ নির্দেশ অনুযায়ী লাইনটি চালান।</p></div>`;return}
   $('#nav').style.display='flex';nav();
@@ -175,7 +225,7 @@ async function boot(){
   render();
 }
 boot();
-setInterval(async()=>{if(A.admin&&A.tab==='orders'&&!document.activeElement.matches('input')){await loadAll();render()}},30000);
+setInterval(async()=>{if(!A.admin)return;await loadAll();if(A.tab==='orders'&&!document.activeElement.matches('input,select,textarea'))render();else nav()},15000);
 </script>
 </body>
 </html>
