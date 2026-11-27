@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#24306e">
+<title>শান্তিপুর ফ্রেশ</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<style>
+:root{--bg:#f3f5f8;--card:#fff;--tx:#1d2433;--mut:#6a7388;--pri:#24306e;--on:#fff;--acc:#f4b400;--ok:#2e7d32;--bd:#e0e4ec;--red:#c62828;--soft:#e8ebf6}
+@media (prefers-color-scheme:dark){:root{--bg:#10131c;--card:#1a1f2d;--tx:#eef0f6;--mut:#9aa3b8;--pri:#8c9bff;--on:#10131c;--acc:#f4b400;--ok:#66bb6a;--bd:#2a3144;--red:#ef7a7a;--soft:#232a45}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 'Hind Siliguri',system-ui,sans-serif;padding-top:env(safe-area-inset-top,0px)}
+header{position:sticky;top:0;z-index:5;background:var(--pri);color:var(--on);padding:12px 16px 14px;padding-top:calc(12px + env(safe-area-inset-top,0px));margin-top:calc(-1*env(safe-area-inset-top,0px))}
+header h1{margin:0;font-size:20px;font-weight:700}
+header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:5px;background:repeating-linear-gradient(90deg,var(--acc) 0 14px,#c62828 14px 20px,var(--acc) 20px 24px,transparent 24px 30px)}
+main{padding:14px 14px 96px;max-width:720px;margin:auto}
+h2{font-size:18px;margin:4px 0 10px}h3{font-size:16px;margin:16px 0 8px}
+small{color:var(--mut);font-size:13px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin:8px 0}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:8px 0}
+.chip{flex:none;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:20px;padding:6px 14px;font:inherit}
+.chip.on{background:var(--pri);color:var(--on);border-color:var(--pri)}
+input,select,textarea{width:100%;font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px;margin:4px 0}
+input[type=radio]{width:auto;margin:0 8px 0 0}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+@media(min-width:560px){.grid{grid-template-columns:repeat(3,1fr)}}
+.pc{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:2px}
+.img{height:84px;border-radius:8px;background:var(--soft);display:grid;place-items:center;font-size:40px;margin-bottom:6px}
+.img img{width:100%;height:100%;object-fit:cover;border-radius:8px}
+.pr{font-weight:700;margin-top:4px}.pr s{color:var(--mut);font-weight:400;font-size:13px;margin-left:4px}
+.btn{border:0;background:var(--pri);color:var(--on);border-radius:10px;padding:10px 16px;font:inherit;font-weight:600;width:100%;margin-top:6px}
+.btn.add{background:var(--soft);color:var(--pri)}
+.btn.big{padding:14px;font-size:17px;margin-top:14px}
+.btn:disabled{opacity:.45}
+.lnk{background:none;border:0;color:var(--pri);font:inherit;font-weight:600;padding:8px 0}
+.st{display:flex;align-items:center;justify-content:space-between;background:var(--pri);color:var(--on);border-radius:10px;margin-top:6px}
+.st button{background:none;border:0;color:inherit;font-size:22px;width:40px;height:38px}
+.st span{font-size:14px;font-weight:600}
+.row{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px;margin:8px 0}
+.row .g{flex:1;display:flex;flex-direction:column}.row .st{width:130px;margin:0}.amt{width:64px;text-align:right;font-weight:700}
+.sp{display:flex;justify-content:space-between;padding:3px 0}.tot{font-weight:700;border-top:1px dashed var(--bd);margin-top:6px;padding-top:8px}
+.warn{color:var(--red);font-size:14px}.empty{text-align:center;color:var(--mut);padding:40px 10px}
+.ad{display:flex;align-items:flex-start}
+.tag{font-size:13px;font-weight:600;border-radius:12px;padding:1px 10px;background:var(--soft);color:var(--pri)}
+.tag.delivered{background:#e3f4e5;color:#1b5e20}.tag.cancelled{background:#fde7e7;color:#b71c1c}.tag.out_for_delivery{background:#fff3cd;color:#7a5a00}
+.closed{background:#fff3cd;color:#6b4f00;border-radius:10px;padding:8px 12px;margin-bottom:8px;font-size:14px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--bd);padding-bottom:env(safe-area-inset-bottom,0px);z-index:6}
+nav button{flex:1;background:none;border:0;color:var(--mut);font:inherit;font-size:12px;padding:8px 0 6px}
+nav button.on{color:var(--pri);font-weight:700}
+nav span{display:block;font-size:22px;line-height:1.1;position:relative}
+nav b{position:absolute;top:-4px;margin-left:2px;background:var(--red);color:#fff;font-size:11px;border-radius:9px;padding:0 5px}
+#toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:#222;color:#fff;border-radius:10px;padding:10px 16px;font-size:14px;max-width:90%;display:none;z-index:9;text-align:center}
+</style>
+</head>
+<body>
+<header><h1 id="shop"></h1></header>
+<main id="app"><div class="empty">লোড হচ্ছে…</div></main>
+<nav id="nav"></nav>
+<div id="toast"></div>
+<script>
+const SB_URL='https://rfkwqzdbqzfyrlqkukib.supabase.co';
+const SB_KEY='sb_publishable_MVlmpLwHJ-JZm5V1yUnPEA_cuk0GuP9';
+const SHOP='শান্তিপুর ফ্রেশ';
+const SLOTS=['যত তাড়াতাড়ি সম্ভব','সকাল ৮টা - ১২টা','বিকেল ৪টা - ৮টা'];
+const sb=supabase.createClient(SB_URL,SB_KEY);
+const U={kg:'কেজি',g:'গ্রাম',piece:'টি',litre:'লিটার',pack:'প্যাক'};
+const ST={placed:'অর্ডার পেয়েছি',confirmed:'নিশ্চিত হয়েছে',packing:'প্যাক হচ্ছে',out_for_delivery:'ডেলিভারিতে আছে',delivered:'ডেলিভারি হয়েছে',cancelled:'বাতিল'};
+const EM={Vegetables:'🥬',Chicken:'🍗',Grocery:'🧺'};
+let S={user:null,cats:[],prods:[],cat:'all',q:'',cart:{},set:{min_order:150,delivery_fee:20,free_delivery_above:500,is_open:true},addrs:[],orders:[],tab:'home',mode:'login',newAddr:false,selAddr:null,slot:SLOTS[0],busy:false};
+try{S.cart=JSON.parse(localStorage.getItem('cart')||'{}')}catch(e){}
+const $=s=>document.querySelector(s);
+const save=()=>{try{localStorage.setItem('cart',JSON.stringify(S.cart))}catch(e){}};
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const bn=s=>String(s).replace(/\d/g,d=>'০১২৩৪৫৬৭৮৯'[d]);
+const num=n=>bn(+(+n).toFixed(2));
+const rs=n=>'₹'+num(n);
+const nm=p=>p.name_bn||p.name_en;
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(tt);tt=setTimeout(()=>t.style.display='none',3800)}
+
+async function loadCat(){
+  const [c,p,s]=await Promise.all([
+    sb.from('categories').select('*').eq('is_active',true).order('sort_order'),
+    sb.from('products').select('*').eq('is_active',true).order('name_en'),
+    sb.from('delivery_settings').select('*').eq('id',1).maybeSingle()]);
+  if(c.error||p.error)toast('পণ্যের তালিকা আনতে সমস্যা হয়েছে, পেজ রিফ্রেশ করুন');
+  S.cats=c.data||[];S.prods=p.data||[];if(s.data)S.set=s.data;
+  for(const id in S.cart)if(!S.prods.find(x=>x.id===id))delete S.cart[id];save();
+}
+async function loadMine(){
+  if(!S.user){S.addrs=[];S.orders=[];return}
+  const [a,o]=await Promise.all([
+    sb.from('addresses').select('*').eq('user_id',S.user.id).order('created_at',{ascending:false}),
+    sb.from('orders').select('*,order_items(*)').eq('user_id',S.user.id).order('created_at',{ascending:false}).limit(30)]);
+  S.addrs=a.data||[];S.orders=o.data||[];
+}
+const items=()=>Object.entries(S.cart).map(([id,q])=>({p:S.prods.find(x=>x.id===id),q})).filter(x=>x.p);
+const sub=()=>items().reduce((a,x)=>a+Math.round(x.p.price*x.q*100)/100,0);
+const fee=()=>sub()>=+S.set.free_delivery_above?0:+S.set.delivery_fee;
+const count=()=>items().length;
+
+function chg(id,d){
+  const p=S.prods.find(x=>x.id===id),cur=S.cart[id]||0,st=+p.step;
+  if(d>0){const n=cur?cur+st:+p.min_qty;if(n>+p.stock+1e-9)return toast('এর বেশি স্টকে নেই');S.cart[id]=Math.round(n*1000)/1000}
+  else{const n=cur-st;if(n<+p.min_qty-1e-9)delete S.cart[id];else S.cart[id]=Math.round(n*1000)/1000}
+  save();S.tab==='home'?(drawGrid(),drawNav()):render();
+}
+const stepper=p=>`<div class="st"><button onclick="chg('${p.id}',-1)">−</button><span>${num(S.cart[p.id])} ${U[p.unit]}</span><button onclick="chg('${p.id}',1)">+</button></div>`;
+function card(p){
+  const out=+p.stock<+p.min_qty,cat=S.cats.find(c=>c.id===p.category_id),em=EM[cat&&cat.name_en]||'🛒';
+  const mq=(p.unit==='piece'||p.unit==='pack')?'':`<small>ন্যূনতম ${num(p.min_qty)} ${U[p.unit]}</small>`;
+  const ctl=out?'<small>স্টক নেই</small>':S.cart[p.id]?stepper(p):`<button class="btn add" onclick="chg('${p.id}',1)">যোগ করুন</button>`;
+  return `<div class="pc"><div class="img">${p.image_url?`<img src="${esc(p.image_url)}" alt="" loading="lazy">`:em}</div><b>${esc(nm(p))}</b><small>${esc(p.name_en)}</small><div class="pr">${rs(p.price)}<small> / ${U[p.unit]}</small>${+p.mrp>+p.price?`<s>${rs(p.mrp)}</s>`:''}</div>${mq}${ctl}</div>`;
+}
+function drawGrid(){
+  const q=S.q.toLowerCase(),l=S.prods.filter(p=>(S.cat==='all'||p.category_id===S.cat)&&(!q||(p.name_en+(p.name_bn||'')).toLowerCase().includes(q)));
+  $('#grid').innerHTML=l.length?l.map(card).join(''):'<div class="empty" style="grid-column:1/-1">কোনো পণ্য পাওয়া যায়নি</div>';
+}
+function drawNav(){
+  $('#nav').innerHTML=[['home','🏠','হোম'],['cart','🛒','কার্ট'],['orders','📦','অর্ডার'],['me','👤','আমি']].map(([t,i,l])=>`<button class="${S.tab===t?'on':''}" onclick="go('${t}')"><span>${i}${t==='cart'&&count()?`<b>${bn(count())}</b>`:''}</span>${l}</button>`).join('');
+}
+function go(t){S.tab=t;render();scrollTo(0,0);if(t==='orders'&&S.user)loadMine().then(()=>S.tab==='orders'&&render())}
+
+function vHome(){
+  return `${S.set.is_open?'':'<div class="closed">দোকান এখন বন্ধ আছে, এখন অর্ডার নেওয়া হচ্ছে না।</div>'}
+  <input type="search" placeholder="পণ্য খুঁজুন…" value="${esc(S.q)}" oninput="S.q=this.value;drawGrid()">
+  <div class="chips"><button class="chip ${S.cat==='all'?'on':''}" onclick="S.cat='all';render()">সব</button>${S.cats.map(c=>`<button class="chip ${S.cat===c.id?'on':''}" onclick="S.cat='${c.id}';render()">${esc(c.name_bn||c.name_en)}</button>`).join('')}</div>
+  <div id="grid" class="grid"></div>`;
+}
+function authBox(msg){
+  const su=S.mode==='signup';
+  return `<div class="card"><h2>${esc(msg||(su?'নতুন অ্যাকাউন্ট':'লগইন'))}</h2>
+  ${su?'<input id="nm" placeholder="আপনার নাম" autocomplete="name"><input id="ph" type="tel" inputmode="numeric" maxlength="10" placeholder="মোবাইল নম্বর (১০ সংখ্যা)" autocomplete="tel">':''}
+  <input id="em" type="email" placeholder="ইমেইল" autocomplete="email"><input id="pw" type="password" placeholder="পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)" autocomplete="${su?'new-password':'current-password'}">
+  <button class="btn" onclick="doAuth()">${su?'অ্যাকাউন্ট খুলুন':'লগইন করুন'}</button>
+  <button class="lnk" onclick="S.mode='${su?'login':'signup'}';render()">${su?'অ্যাকাউন্ট আছে? লগইন করুন':'নতুন? অ্যাকাউন্ট খুলুন'}</button></div>`;
+}
+async function doAuth(){
+  if(S.busy)return;
+  const v=id=>($('#'+id)?$('#'+id).value.trim():''),email=v('em'),pw=$('#pw').value;
+  if(!email||pw.length<6)return toast('ইমেইল এবং কমপক্ষে ৬ অক্ষরের পাসওয়ার্ড দিন');
+  S.busy=true;
+  try{
+    if(S.mode==='signup'){
+      const name=v('nm'),ph=v('ph');
+      if(!name||!/^\d{10}$/.test(ph))return toast('নাম এবং ১০ সংখ্যার মোবাইল নম্বর দিন');
+      const {data,error}=await sb.auth.signUp({email,password:pw,options:{data:{name}}});
+      if(error)throw error;
+      if(!data.session){S.mode='login';render();return toast('ইমেইল যাচাই করে তারপর লগইন করুন')}
+      S.user=data.user;
+      await sb.from('profiles').update({name,phone:ph}).eq('id',data.user.id);
+    }else{
+      const {data,error}=await sb.auth.signInWithPassword({email,password:pw});
+      if(error)throw error;S.user=data.user;
+    }
+    await loadMine();toast('স্বাগতম!');render();
+  }catch(e){toast(e.message||'কিছু একটা সমস্যা হয়েছে')}
+  finally{S.busy=false}
+}
+async function logout(){await sb.auth.signOut();S.user=null;S.orders=[];S.addrs=[];render()}
+async function addAddr(){
+  const v=id=>$('#'+id).value.trim();
+  if(!v('a1')||!v('ar'))return toast('ঠিকানা এবং এলাকা লিখুন');
+  const {error}=await sb.from('addresses').insert({user_id:S.user.id,line1:v('a1'),landmark:v('lm')||null,area:v('ar'),pincode:v('pc')||null,lat:S.loc?S.loc.lat:null,lng:S.loc?S.loc.lng:null});
+  if(error)return toast(error.message);
+  S.loc=null;await loadMine();S.newAddr=false;S.selAddr=S.addrs[0]&&S.addrs[0].id;render();
+}
+function getLoc(){
+  if(!navigator.geolocation)return toast('এই ব্রাউজারে লোকেশন পাওয়া যায় না');
+  $('#locs').textContent='লোকেশন খোঁজা হচ্ছে…';
+  navigator.geolocation.getCurrentPosition(p=>{S.loc={lat:p.coords.latitude,lng:p.coords.longitude};$('#locs').textContent='✅ লোকেশন নেওয়া হয়েছে'},()=>{$('#locs').textContent='';toast('লোকেশন চালু করে অনুমতি দিন')},{enableHighAccuracy:true,timeout:15000});
+}
+function vCart(){
+  const it=items();
+  if(!it.length)return `<div class="empty">কার্ট খালি<br><button class="btn" style="max-width:240px;margin:12px auto" onclick="go('home')">কেনাকাটা শুরু করুন</button></div>`;
+  const s=sub(),f=fee(),t=s+f;
+  let h='<h2>আপনার কার্ট</h2>'+it.map(x=>`<div class="row"><div class="g"><b>${esc(nm(x.p))}</b><small>${rs(x.p.price)} / ${U[x.p.unit]}</small></div>${stepper(x.p)}<div class="amt">${rs(x.p.price*x.q)}</div></div>`).join('');
+  h+=`<div class="card"><div class="sp"><span>পণ্যের দাম</span><span>${rs(s)}</span></div><div class="sp"><span>ডেলিভারি চার্জ</span><span>${f?rs(f):'ফ্রি'}</span></div><div class="sp tot"><span>মোট (আনুমানিক)</span><span>${rs(t)}</span></div><small>চিকেন ও সবজির আসল ওজন অনুযায়ী চূড়ান্ত বিল হবে।</small></div>`;
+  const low=s<+S.set.min_order;
+  if(low)h+=`<p class="warn">ন্যূনতম অর্ডার ${rs(S.set.min_order)}। আরও ${rs(S.set.min_order-s)} এর পণ্য যোগ করুন।</p>`;
+  if(!S.user)return h+authBox('অর্ডার করতে লগইন করুন');
+  const sel=S.selAddr||(S.addrs[0]&&S.addrs[0].id);
+  h+='<h3>ডেলিভারির ঠিকানা</h3>'+S.addrs.map(a=>`<label class="card ad"><input type="radio" name="ad" ${a.id===sel?'checked':''} onchange="S.selAddr='${a.id}'"><span>${esc(a.line1)}${a.landmark?', '+esc(a.landmark):''}, ${esc(a.area)}${a.pincode?' - '+esc(a.pincode):''}</span></label>`).join('');
+  h+=(S.newAddr||!S.addrs.length)?`<div class="card"><input id="a1" placeholder="বাড়ি/রাস্তার ঠিকানা"><input id="lm" placeholder="ল্যান্ডমার্ক (ঐচ্ছিক)"><input id="ar" placeholder="এলাকা/পাড়া"><input id="pc" inputmode="numeric" maxlength="6" placeholder="পিনকোড (ঐচ্ছিক)"><button class="lnk" type="button" onclick="getLoc()">📍 আমার বর্তমান লোকেশন যোগ করুন</button> <small id="locs">${S.loc?'✅ লোকেশন নেওয়া হয়েছে':''}</small><button class="btn" onclick="addAddr()">ঠিকানা সেভ করুন</button></div>`:`<button class="lnk" onclick="S.newAddr=true;render()">+ নতুন ঠিকানা যোগ করুন</button>`;
+  h+=`<h3>ডেলিভারির সময়</h3><select onchange="S.slot=this.value">${SLOTS.map(x=>`<option ${x===S.slot?'selected':''}>${x}</option>`).join('')}</select>
+  <h3>পেমেন্ট</h3><select onchange="S.pay=this.value"><option value="cod" ${S.pay!=='upi'?'selected':''}>ক্যাশ অন ডেলিভারি</option>${S.set.upi_id?`<option value="upi" ${S.pay==='upi'?'selected':''}>UPI (অর্ডারের পর অ্যাপে পে করুন)</option>`:''}</select>
+  <textarea id="nt" rows="2" placeholder="কিছু বলার থাকলে লিখুন (যেমন চিকেন ছোট পিস করে কাটবেন)"></textarea>
+  <button id="pl" class="btn big" onclick="place()" ${(low||!S.addrs.length||!S.set.is_open)?'disabled':''}>অর্ডার করুন · ${rs(t)}</button>`;
+  return h;
+}
+async function place(){
+  const a=S.selAddr||(S.addrs[0]&&S.addrs[0].id);if(!a)return toast('ডেলিভারির ঠিকানা দিন');
+  const b=$('#pl');b.disabled=true;
+  const {error}=await sb.rpc('place_order',{p_address_id:a,p_payment_method:(S.pay==='upi'&&S.set.upi_id)?'upi':'cod',p_items:items().map(x=>({product_id:x.p.id,qty:x.q})),p_slot:S.slot,p_note:($('#nt').value||'').trim()||null});
+  if(error){b.disabled=false;loadCat();return toast(error.message)}
+  S.cart={};save();await Promise.all([loadCat(),loadMine()]);S.tab='orders';render();scrollTo(0,0);toast('অর্ডার হয়ে গেছে ✅');
+}
+function payBtn(o){
+  if(o.payment_status==='paid')return '<small>✅ পেমেন্ট হয়েছে</small>';
+  if(o.payment_method!=='upi'||o.status==='cancelled'||!S.set.upi_id)return '';
+  const amt=(+(o.final_total!=null?o.final_total:o.total)).toFixed(2);
+  return `<a class="btn" style="display:block;text-align:center;text-decoration:none" href="upi://pay?pa=${encodeURIComponent(S.set.upi_id)}&pn=${encodeURIComponent(SHOP)}&am=${amt}&cu=INR&tn=${encodeURIComponent('Order '+o.order_no)}">UPI-তে ${rs(amt)} পে করুন</a><small>UPI ID: ${esc(S.set.upi_id)}${o.final_total==null?' · চিকেন/সবজির চূড়ান্ত বিলের পর পে করাই ভালো':''}</small>`;
+}
+function vOrders(){
+  if(!S.user)return authBox('অর্ডার দেখতে লগইন করুন');
+  if(!S.orders.length)return `<div class="empty">এখনো কোনো অর্ডার নেই</div>`;
+  return '<h2>আমার অর্ডার</h2>'+S.orders.map(o=>`<div class="card"><div class="sp"><b>অর্ডার #${bn(o.order_no)}</b><span class="tag ${o.status}">${ST[o.status]||o.status}</span></div><small>${new Date(o.created_at).toLocaleString('bn-IN',{dateStyle:'medium',timeStyle:'short'})}</small>${(o.order_items||[]).map(i=>`<div class="sp"><span>${esc(i.product_name)} × ${num(i.final_qty==null?i.ordered_qty:i.final_qty)} ${U[i.unit]}</span></div>`).join('')}<div class="sp tot"><span>${o.final_total!=null?'চূড়ান্ত বিল':'মোট (আনুমানিক)'}</span><span>${rs(o.final_total!=null?o.final_total:o.total)}</span></div>${payBtn(o)}</div>`).join('');
+}
+function vMe(){
+  if(!S.user)return authBox();
+  return `<div class="card"><h2>আমার অ্যাকাউন্ট</h2><div>${esc(S.user.email)}</div><button class="btn" style="margin-top:12px" onclick="logout()">লগআউট</button></div>`;
+}
+function render(){
+  drawNav();
+  $('#app').innerHTML=({home:vHome,cart:vCart,orders:vOrders,me:vMe})[S.tab]();
+  if(S.tab==='home')drawGrid();
+}
+(async()=>{
+  $('#shop').textContent=SHOP;
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+  const {data}=await sb.auth.getSession();S.user=(data.session&&data.session.user)||null;
+  sb.auth.onAuthStateChange((e,s)=>{const u=(s&&s.user)||null;if((u?u.id:0)!==(S.user?S.user.id:0)){S.user=u;loadMine().then(render)}});
+  await Promise.all([loadCat(),loadMine()]);render();
+  setInterval(()=>{if(S.user&&S.tab==='orders')loadMine().then(()=>S.tab==='orders'&&render())},30000);
+})();
+</script>
+</body>
+</html>
