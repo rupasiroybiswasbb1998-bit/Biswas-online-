@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#24306e">
 <title>শান্তিপুর ফ্রেশ</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
@@ -53,9 +56,33 @@ nav button.on{color:var(--pri);font-weight:700}
 nav span{display:block;font-size:22px;line-height:1.1;position:relative}
 nav b{position:absolute;top:-4px;margin-left:2px;background:var(--red);color:#fff;font-size:11px;border-radius:9px;padding:0 5px}
 #toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:#222;color:#fff;border-radius:10px;padding:10px 16px;font-size:14px;max-width:90%;display:none;z-index:9;text-align:center}
+
+/* colourful theme */
+:root{--g1:#24306e;--g2:#7a2fa0}
+@media (prefers-color-scheme:dark){:root{--g1:#3a4ab0;--g2:#8a3fb0}}
+body{background:linear-gradient(160deg,var(--bg),var(--soft))}
+#wm{position:fixed;inset:0;z-index:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(86px,1fr));grid-auto-rows:86px;overflow:hidden;pointer-events:none;opacity:.13}
+#wm span{font-size:38px;display:grid;place-items:center}
+main{position:relative;z-index:1}
+header{background:linear-gradient(90deg,var(--g1),var(--g2));color:#fff}
+.card{background:color-mix(in srgb,var(--card) 90%,transparent);box-shadow:0 2px 8px #0001}
+.btn{background:linear-gradient(90deg,var(--g1),var(--g2));color:#fff}
+.btn.add{background:var(--cb);color:var(--cc);border:1px solid var(--cc)}
+.chip.on{background:linear-gradient(90deg,var(--g1),var(--g2));color:#fff;border-color:transparent}
+.pc{--cc:#4f5bd5;--cb:#eceefd;border-top:4px solid var(--cc);box-shadow:0 2px 8px #0001}
+.pc.c-vegetables{--cc:#2e9e4f;--cb:#e4f6ea}
+.pc.c-chicken{--cc:#e8590c;--cb:#ffeee0}
+.pc.c-grocery{--cc:#c98a00;--cb:#fff5d6}
+@media (prefers-color-scheme:dark){.pc{--cc:#9aa6ff;--cb:#1f2447}.pc.c-vegetables{--cc:#6fdc8c;--cb:#16301f}.pc.c-chicken{--cc:#ffa466;--cb:#33200f}.pc.c-grocery{--cc:#ffd24d;--cb:#332a0a}}
+.img{height:64px;font-size:34px;background:var(--cb)}
+.pc>b{color:var(--cc);font-size:17px;font-weight:700}
+.pr{color:var(--cc);font-size:18px}
+.st{background:linear-gradient(90deg,var(--g1),var(--g2))}
+nav button.on{color:var(--g2)}
 </style>
 </head>
 <body>
+<div id="wm"></div>
 <header><h1 id="shop"></h1></header>
 <main id="app"><div class="empty">লোড হচ্ছে…</div></main>
 <nav id="nav"></nav>
@@ -65,6 +92,7 @@ const SB_URL='https://rfkwqzdbqzfyrlqkukib.supabase.co';
 const SB_KEY='sb_publishable_MVlmpLwHJ-JZm5V1yUnPEA_cuk0GuP9';
 const SHOP='শান্তিপুর ফ্রেশ';
 const SLOTS=['যত তাড়াতাড়ি সম্ভব','সকাল ৮টা - ১২টা','বিকেল ৪টা - ৮টা'];
+let RECOVERY=/type=recovery/.test(location.hash);
 const sb=supabase.createClient(SB_URL,SB_KEY);
 const U={kg:'কেজি',g:'গ্রাম',piece:'টি',litre:'লিটার',pack:'প্যাক'};
 const ST={placed:'অর্ডার পেয়েছি',confirmed:'নিশ্চিত হয়েছে',packing:'প্যাক হচ্ছে',out_for_delivery:'ডেলিভারিতে আছে',delivered:'ডেলিভারি হয়েছে',cancelled:'বাতিল'};
@@ -112,7 +140,7 @@ function card(p){
   const out=+p.stock<+p.min_qty,cat=S.cats.find(c=>c.id===p.category_id),em=EM[cat&&cat.name_en]||'🛒';
   const mq=(p.unit==='piece'||p.unit==='pack')?'':`<small>ন্যূনতম ${num(p.min_qty)} ${U[p.unit]}</small>`;
   const ctl=out?'<small>স্টক নেই</small>':S.cart[p.id]?stepper(p):`<button class="btn add" onclick="chg('${p.id}',1)">যোগ করুন</button>`;
-  return `<div class="pc"><div class="img">${p.image_url?`<img src="${esc(p.image_url)}" alt="" loading="lazy">`:em}</div><b>${esc(nm(p))}</b><small>${esc(p.name_en)}</small><div class="pr">${rs(p.price)}<small> / ${U[p.unit]}</small>${+p.mrp>+p.price?`<s>${rs(p.mrp)}</s>`:''}</div>${mq}${ctl}</div>`;
+  return `<div class="pc c-${esc((cat&&cat.name_en||'').toLowerCase())}"><div class="img">${p.image_url?`<img src="${esc(p.image_url)}" alt="" loading="lazy">`:em}</div><b>${esc(nm(p))}</b><small>${esc(p.name_en)}</small><div class="pr">${rs(p.price)}<small> / ${U[p.unit]}</small>${+p.mrp>+p.price?`<s>${rs(p.mrp)}</s>`:''}</div>${mq}${ctl}</div>`;
 }
 function drawGrid(){
   const q=S.q.toLowerCase(),l=S.prods.filter(p=>(S.cat==='all'||p.category_id===S.cat)&&(!q||(p.name_en+(p.name_bn||'')).toLowerCase().includes(q)));
@@ -135,7 +163,24 @@ function authBox(msg){
   ${su?'<input id="nm" placeholder="আপনার নাম" autocomplete="name"><input id="ph" type="tel" inputmode="numeric" maxlength="10" placeholder="মোবাইল নম্বর (১০ সংখ্যা)" autocomplete="tel">':''}
   <input id="em" type="email" placeholder="ইমেইল" autocomplete="email"><input id="pw" type="password" placeholder="পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)" autocomplete="${su?'new-password':'current-password'}">
   <button class="btn" onclick="doAuth()">${su?'অ্যাকাউন্ট খুলুন':'লগইন করুন'}</button>
-  <button class="lnk" onclick="S.mode='${su?'login':'signup'}';render()">${su?'অ্যাকাউন্ট আছে? লগইন করুন':'নতুন? অ্যাকাউন্ট খুলুন'}</button></div>`;
+  <button class="lnk" onclick="S.mode='${su?'login':'signup'}';render()">${su?'অ্যাকাউন্ট আছে? লগইন করুন':'নতুন? অ্যাকাউন্ট খুলুন'}</button>${su?'':'<br><button style="background:none;border:0;color:var(--pri);font:inherit;font-weight:600;padding:8px 0" onclick="forgot()">পাসওয়ার্ড ভুলে গেছেন?</button>'}</div>`;
+}
+
+async function forgot(){
+  const em=($('#em')&&$('#em').value||'').trim();
+  if(!em)return toast('আগে উপরের ঘরে আপনার ইমেইল লিখুন');
+  const r=await sb.auth.resetPasswordForEmail(em,{redirectTo:location.origin+location.pathname});
+  if(r.error)return toast(r.error.message);
+  toast('ইমেইলে রিসেটের লিংক পাঠানো হয়েছে। ইনবক্স ও স্প্যাম দেখুন।');
+}
+function recBox(){return `<div class="card"><h3>🔑 নতুন পাসওয়ার্ড দিন</h3><input id="np" type="password" placeholder="নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)"><input id="np2" type="password" placeholder="আবার লিখুন"><button class="btn big" onclick="setPw()">পাসওয়ার্ড সেভ করুন</button></div>`}
+async function setPw(){
+  const a=$('#np').value,b=$('#np2').value;
+  if(a.length<6)return toast('কমপক্ষে ৬ অক্ষরের পাসওয়ার্ড দিন');
+  if(a!==b)return toast('দুটো পাসওয়ার্ড মেলেনি');
+  const r=await sb.auth.updateUser({password:a});
+  if(r.error)return toast(r.error.message);
+  RECOVERY=false;history.replaceState(null,'',location.pathname+location.search);toast('নতুন পাসওয়ার্ড সেভ হয়েছে ✅');render();
 }
 async function doAuth(){
   if(S.busy)return;
@@ -163,9 +208,14 @@ async function logout(){await sb.auth.signOut();S.user=null;S.orders=[];S.addrs=
 async function addAddr(){
   const v=id=>$('#'+id).value.trim();
   if(!v('a1')||!v('ar'))return toast('ঠিকানা এবং এলাকা লিখুন');
-  const {error}=await sb.from('addresses').insert({user_id:S.user.id,line1:v('a1'),landmark:v('lm')||null,area:v('ar'),pincode:v('pc')||null});
+  const {error}=await sb.from('addresses').insert({user_id:S.user.id,line1:v('a1'),landmark:v('lm')||null,area:v('ar'),pincode:v('pc')||null,lat:S.loc?S.loc.lat:null,lng:S.loc?S.loc.lng:null});
   if(error)return toast(error.message);
-  await loadMine();S.newAddr=false;S.selAddr=S.addrs[0]&&S.addrs[0].id;render();
+  S.loc=null;await loadMine();S.newAddr=false;S.selAddr=S.addrs[0]&&S.addrs[0].id;render();
+}
+function getLoc(){
+  if(!navigator.geolocation)return toast('এই ব্রাউজারে লোকেশন পাওয়া যায় না');
+  $('#locs').textContent='লোকেশন খোঁজা হচ্ছে…';
+  navigator.geolocation.getCurrentPosition(p=>{S.loc={lat:p.coords.latitude,lng:p.coords.longitude};$('#locs').textContent='✅ লোকেশন নেওয়া হয়েছে'},()=>{$('#locs').textContent='';toast('লোকেশন চালু করে অনুমতি দিন')},{enableHighAccuracy:true,timeout:15000});
 }
 function vCart(){
   const it=items();
@@ -178,9 +228,9 @@ function vCart(){
   if(!S.user)return h+authBox('অর্ডার করতে লগইন করুন');
   const sel=S.selAddr||(S.addrs[0]&&S.addrs[0].id);
   h+='<h3>ডেলিভারির ঠিকানা</h3>'+S.addrs.map(a=>`<label class="card ad"><input type="radio" name="ad" ${a.id===sel?'checked':''} onchange="S.selAddr='${a.id}'"><span>${esc(a.line1)}${a.landmark?', '+esc(a.landmark):''}, ${esc(a.area)}${a.pincode?' - '+esc(a.pincode):''}</span></label>`).join('');
-  h+=(S.newAddr||!S.addrs.length)?`<div class="card"><input id="a1" placeholder="বাড়ি/রাস্তার ঠিকানা"><input id="lm" placeholder="ল্যান্ডমার্ক (ঐচ্ছিক)"><input id="ar" placeholder="এলাকা/পাড়া"><input id="pc" inputmode="numeric" maxlength="6" placeholder="পিনকোড (ঐচ্ছিক)"><button class="btn" onclick="addAddr()">ঠিকানা সেভ করুন</button></div>`:`<button class="lnk" onclick="S.newAddr=true;render()">+ নতুন ঠিকানা যোগ করুন</button>`;
+  h+=(S.newAddr||!S.addrs.length)?`<div class="card"><input id="a1" placeholder="বাড়ি/রাস্তার ঠিকানা"><input id="lm" placeholder="ল্যান্ডমার্ক (ঐচ্ছিক)"><input id="ar" placeholder="এলাকা/পাড়া"><input id="pc" inputmode="numeric" maxlength="6" placeholder="পিনকোড (ঐচ্ছিক)"><button class="lnk" type="button" onclick="getLoc()">📍 আমার বর্তমান লোকেশন যোগ করুন</button> <small id="locs">${S.loc?'✅ লোকেশন নেওয়া হয়েছে':''}</small><button class="btn" onclick="addAddr()">ঠিকানা সেভ করুন</button></div>`:`<button class="lnk" onclick="S.newAddr=true;render()">+ নতুন ঠিকানা যোগ করুন</button>`;
   h+=`<h3>ডেলিভারির সময়</h3><select onchange="S.slot=this.value">${SLOTS.map(x=>`<option ${x===S.slot?'selected':''}>${x}</option>`).join('')}</select>
-  <h3>পেমেন্ট</h3><div class="card">ক্যাশ অন ডেলিভারি (পণ্য হাতে পেয়ে টাকা দিন)</div>
+  <h3>পেমেন্ট</h3><select onchange="S.pay=this.value;render()"><option value="cod" ${S.pay!=='upi'?'selected':''}>ক্যাশ অন ডেলিভারি</option>${S.set.upi_id?`<option value="upi" ${S.pay==='upi'?'selected':''}>UPI (অর্ডারের পর অ্যাপে পে করুন)</option>`:''}</select>${S.pay==='upi'&&S.set.upi_id?`<div class="card">পে করার UPI ID: <b>${esc(S.set.upi_id)}</b><br><small>অর্ডারের পর "অর্ডার" ট্যাবের বাটন থেকে পে করুন</small></div>`:''}
   <textarea id="nt" rows="2" placeholder="কিছু বলার থাকলে লিখুন (যেমন চিকেন ছোট পিস করে কাটবেন)"></textarea>
   <button id="pl" class="btn big" onclick="place()" ${(low||!S.addrs.length||!S.set.is_open)?'disabled':''}>অর্ডার করুন · ${rs(t)}</button>`;
   return h;
@@ -188,26 +238,36 @@ function vCart(){
 async function place(){
   const a=S.selAddr||(S.addrs[0]&&S.addrs[0].id);if(!a)return toast('ডেলিভারির ঠিকানা দিন');
   const b=$('#pl');b.disabled=true;
-  const {error}=await sb.rpc('place_order',{p_address_id:a,p_payment_method:'cod',p_items:items().map(x=>({product_id:x.p.id,qty:x.q})),p_slot:S.slot,p_note:($('#nt').value||'').trim()||null});
+  const {error}=await sb.rpc('place_order',{p_address_id:a,p_payment_method:(S.pay==='upi'&&S.set.upi_id)?'upi':'cod',p_items:items().map(x=>({product_id:x.p.id,qty:x.q})),p_slot:S.slot,p_note:($('#nt').value||'').trim()||null});
   if(error){b.disabled=false;loadCat();return toast(error.message)}
   S.cart={};save();await Promise.all([loadCat(),loadMine()]);S.tab='orders';render();scrollTo(0,0);toast('অর্ডার হয়ে গেছে ✅');
+}
+function payBtn(o){
+  if(o.payment_status==='paid')return '<small>✅ পেমেন্ট হয়েছে</small>';
+  if(o.payment_method!=='upi'||o.status==='cancelled'||!S.set.upi_id)return '';
+  const amt=(+(o.final_total!=null?o.final_total:o.total)).toFixed(2);
+  return `<a class="btn" style="display:block;text-align:center;text-decoration:none" href="upi://pay?pa=${encodeURIComponent(S.set.upi_id)}&pn=${encodeURIComponent(SHOP)}&am=${amt}&cu=INR&tn=${encodeURIComponent('Order '+o.order_no)}">UPI-তে ${rs(amt)} পে করুন</a><small>UPI ID: ${esc(S.set.upi_id)}${o.final_total==null?' · চিকেন/সবজির চূড়ান্ত বিলের পর পে করাই ভালো':''}</small>`;
 }
 function vOrders(){
   if(!S.user)return authBox('অর্ডার দেখতে লগইন করুন');
   if(!S.orders.length)return `<div class="empty">এখনো কোনো অর্ডার নেই</div>`;
-  return '<h2>আমার অর্ডার</h2>'+S.orders.map(o=>`<div class="card"><div class="sp"><b>অর্ডার #${bn(o.order_no)}</b><span class="tag ${o.status}">${ST[o.status]||o.status}</span></div><small>${new Date(o.created_at).toLocaleString('bn-IN',{dateStyle:'medium',timeStyle:'short'})}</small>${(o.order_items||[]).map(i=>`<div class="sp"><span>${esc(i.product_name)} × ${num(i.final_qty==null?i.ordered_qty:i.final_qty)} ${U[i.unit]}</span></div>`).join('')}<div class="sp tot"><span>${o.final_total!=null?'চূড়ান্ত বিল':'মোট (আনুমানিক)'}</span><span>${rs(o.final_total!=null?o.final_total:o.total)}</span></div></div>`).join('');
+  return '<h2>আমার অর্ডার</h2>'+S.orders.map(o=>`<div class="card"><div class="sp"><b>অর্ডার #${bn(o.order_no)}</b><span class="tag ${o.status}">${ST[o.status]||o.status}</span></div><small>${new Date(o.created_at).toLocaleString('bn-IN',{dateStyle:'medium',timeStyle:'short'})}</small>${(o.order_items||[]).map(i=>`<div class="sp"><span>${esc(i.product_name)} × ${num(i.final_qty==null?i.ordered_qty:i.final_qty)} ${U[i.unit]}</span></div>`).join('')}<div class="sp tot"><span>${o.final_total!=null?'চূড়ান্ত বিল':'মোট (আনুমানিক)'}</span><span>${rs(o.final_total!=null?o.final_total:o.total)}</span></div>${payBtn(o)}</div>`).join('');
 }
 function vMe(){
   if(!S.user)return authBox();
   return `<div class="card"><h2>আমার অ্যাকাউন্ট</h2><div>${esc(S.user.email)}</div><button class="btn" style="margin-top:12px" onclick="logout()">লগআউট</button></div>`;
 }
 function render(){
+  if(RECOVERY){$('#nav').innerHTML='';$('#app').innerHTML=recBox();return}
   drawNav();
   $('#app').innerHTML=({home:vHome,cart:vCart,orders:vOrders,me:vMe})[S.tab]();
   if(S.tab==='home')drawGrid();
 }
 (async()=>{
   $('#shop').textContent=SHOP;
+  sb.auth.onAuthStateChange(e=>{if(e==='PASSWORD_RECOVERY'){RECOVERY=true;render()}});
+  const WM=['🍅','🥕','🥚','🍗','🥛','🧅','🥔','🌽','🍋','🥬','🍞','🧂'];$('#wm').innerHTML=Array.from({length:90},(_,i)=>`<span style="transform:rotate(${i%2?14:-14}deg)">${WM[(i*5)%WM.length]}</span>`).join('');
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
   const {data}=await sb.auth.getSession();S.user=(data.session&&data.session.user)||null;
   sb.auth.onAuthStateChange((e,s)=>{const u=(s&&s.user)||null;if((u?u.id:0)!==(S.user?S.user.id:0)){S.user=u;loadMine().then(render)}});
   await Promise.all([loadCat(),loadMine()]);render();

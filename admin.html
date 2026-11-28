@@ -46,6 +46,7 @@ nav button{flex:1;background:none;border:0;color:var(--mut);font:inherit;padding
 <nav id="nav" style="display:none"></nav>
 <div id="toast"></div>
 <script>
+let RECOVERY=/type=recovery/.test(location.hash);
 const sb=supabase.createClient('https://rfkwqzdbqzfyrlqkukib.supabase.co','sb_publishable_MVlmpLwHJ-JZm5V1yUnPEA_cuk0GuP9');
 const U={kg:'কেজি',g:'গ্রাম',piece:'টি',litre:'লিটার',pack:'প্যাক'};
 const ST={placed:'নতুন অর্ডার',confirmed:'নিশ্চিত',packing:'প্যাক হচ্ছে',out_for_delivery:'ডেলিভারিতে',delivered:'ডেলিভারি হয়েছে',cancelled:'বাতিল'};
@@ -74,7 +75,24 @@ function nav(){
   $('#nav').innerHTML=[['orders','📦 অর্ডার'+(n?' ('+bn(n)+')':'')],['hist','🕘 ইতিহাস'],['prods','🥬 পণ্য'],['set','⚙️ সেটিংস'+(pc()?' ('+bn(pc())+')':'')]].map(([t,l])=>`<button class="${A.tab===t?'on':''}" onclick="A.tab='${t}';render()">${l}</button>`).join('');
 }
 function vLogin(msg){
-  return `<div class="card"><h3>${msg||'অ্যাডমিন লগইন'}</h3><input id="em" type="email" placeholder="ইমেইল"><input id="pw" type="password" placeholder="পাসওয়ার্ড"><button class="btn big" onclick="login()">লগইন</button></div>`;
+  return `<div class="card"><h3>${msg||'অ্যাডমিন লগইন'}</h3><input id="em" type="email" placeholder="ইমেইল"><input id="pw" type="password" placeholder="পাসওয়ার্ড"><button class="btn big" onclick="login()">লগইন</button><div style="text-align:center"><button style="background:none;border:0;color:var(--pri);font:inherit;font-weight:600;padding:8px 0" onclick="forgot()">পাসওয়ার্ড ভুলে গেছেন?</button></div></div>`;
+}
+
+async function forgot(){
+  const em=($('#em')&&$('#em').value||'').trim();
+  if(!em)return toast('আগে উপরের ঘরে আপনার ইমেইল লিখুন');
+  const r=await sb.auth.resetPasswordForEmail(em,{redirectTo:location.origin+location.pathname});
+  if(r.error)return toast(r.error.message);
+  toast('ইমেইলে রিসেটের লিংক পাঠানো হয়েছে। ইনবক্স ও স্প্যাম দেখুন।');
+}
+function recBox(){return `<div class="card"><h3>🔑 নতুন পাসওয়ার্ড দিন</h3><input id="np" type="password" placeholder="নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)"><input id="np2" type="password" placeholder="আবার লিখুন"><button class="btn big" onclick="setPw()">পাসওয়ার্ড সেভ করুন</button></div>`}
+async function setPw(){
+  const a=$('#np').value,b=$('#np2').value;
+  if(a.length<6)return toast('কমপক্ষে ৬ অক্ষরের পাসওয়ার্ড দিন');
+  if(a!==b)return toast('দুটো পাসওয়ার্ড মেলেনি');
+  const r=await sb.auth.updateUser({password:a});
+  if(r.error)return toast(r.error.message);
+  RECOVERY=false;history.replaceState(null,'',location.pathname+location.search);toast('নতুন পাসওয়ার্ড সেভ হয়েছে ✅');boot();
 }
 async function login(){
   const r=await sb.auth.signInWithPassword({email:$('#em').value.trim(),password:$('#pw').value});
@@ -209,6 +227,8 @@ function linksHtml(){
   const b=location.href.replace(/[^\/]*$/,''),L=[['🛵 রাইডারের লিংক',b+'rider.html'],['🏪 দোকানের লিংক',b+'shop.html'],['🛒 কাস্টমারের লিংক',b]];
   return `<div class="card"><h3>শেয়ার করার লিংক</h3>`+L.map(([n,u])=>`<div class="sp"><span><b>${n}</b><br><small style="word-break:break-all">${u}</small></span><button class="btn s" style="margin:0" onclick="shareLink('${u}')">শেয়ার</button></div>`).join('')+`</div>`;
 }
+function pwHtml(){return `<div class="card"><h3>🔑 কারো পাসওয়ার্ড ভুলে গেলে</h3><small>ইমেইলে রিসেট না এলে এখান থেকে নতুন পাসওয়ার্ড বসিয়ে ব্যক্তিকে ফোনে জানিয়ে দিন।</small><input id="pw_em" type="email" placeholder="তার ইমেইল"><input id="pw_new" type="text" placeholder="নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)"><button class="btn big" onclick="setUserPw()">পাসওয়ার্ড বদলান</button></div>`}
+async function setUserPw(){const e=$('#pw_em').value.trim(),p=$('#pw_new').value;if(!e||p.length<6)return toast('ইমেইল ও কমপক্ষে ৬ অক্ষরের পাসওয়ার্ড দিন');if(fail(await sb.rpc('admin_set_password',{p_email:e,p_password:p})))return;$('#pw_new').value='';toast('পাসওয়ার্ড বদলেছে ✅')}
 function shareLink(u){if(navigator.share)navigator.share({url:u}).catch(()=>{});else if(navigator.clipboard){navigator.clipboard.writeText(u);toast('লিংক কপি হয়েছে')}else prompt('লিংক কপি করুন',u)}
 async function addShop(){const ph=$('#sh_ph').value.trim(),nm=$('#sh_nm').value.trim();if(!nm||!/^\d{10}$/.test(ph))return toast('দোকানের নাম ও ১০ সংখ্যার নম্বর দিন');if(fail(await sb.rpc('add_shop',{p_phone:ph,p_name:nm})))return;await loadAll();render();toast('দোকান যোগ হয়েছে ✅')}
 async function toggleShop(id,on){if(fail(await sb.from('shops').update({is_active:on}).eq('id',id)))return;await loadAll();render()}
@@ -239,7 +259,7 @@ function checkNew(){
 }
 function vSet(){
   const s=A.set;
-  return pendHtml()+linksHtml()+`<div class="card"><div class="sp"><b>দোকান খোলা আছে</b><input type="checkbox" id="s_open" ${s.is_open?'checked':''}></div><small>বন্ধ করলে কাস্টমাররা নতুন অর্ডার দিতে পারবে না।</small>
+  return pendHtml()+linksHtml()+pwHtml()+`<div class="card"><div class="sp"><b>দোকান খোলা আছে</b><input type="checkbox" id="s_open" ${s.is_open?'checked':''}></div><small>বন্ধ করলে কাস্টমাররা নতুন অর্ডার দিতে পারবে না।</small>
   <label><small>ন্যূনতম অর্ডার (₹)</small><input id="s_min" type="number" value="${s.min_order}"></label>
   <label><small>ডেলিভারি চার্জ (₹)</small><input id="s_fee" type="number" value="${s.delivery_fee}"></label>
   <label><small>এর বেশি অর্ডারে ডেলিভারি ফ্রি (₹)</small><input id="s_free" type="number" value="${s.free_delivery_above}"></label>
@@ -259,6 +279,7 @@ async function saveSet(){
   await refresh();toast('সেভ হয়েছে ✅');
 }
 function render(){
+  if(RECOVERY){$('#nav').style.display='none';$('#app').innerHTML=recBox();return}
   $('#lo').style.display=$('#bell').style.display=A.user?'':'none';
   if(!A.user){$('#nav').style.display='none';$('#app').innerHTML=vLogin();return}
   if(!A.admin){$('#nav').style.display='none';$('#app').innerHTML=`<div class="card"><h3>এই অ্যাকাউন্ট অ্যাডমিন নয়</h3><p>${esc(A.user.email)} কে অ্যাডমিন করতে Supabase SQL Editor-এ নির্দেশ অনুযায়ী লাইনটি চালান।</p></div>`;return}
@@ -271,6 +292,7 @@ async function boot(){
   if(A.user){const r=await sb.from('admins').select('user_id').eq('user_id',A.user.id).maybeSingle();A.admin=!!(r.data);if(A.admin)await loadAll()}
   render();
 }
+sb.auth.onAuthStateChange(e=>{if(e==='PASSWORD_RECOVERY'){RECOVERY=true;render()}});
 boot();
 setInterval(async()=>{if(!A.admin)return;await loadAll();if(A.tab==='orders'&&!document.activeElement.matches('input,select,textarea'))render();else nav()},15000);
 </script>

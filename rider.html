@@ -32,6 +32,7 @@ a{color:var(--pri);font-weight:600}
 <main id="app"></main><div id="toast"></div>
 <script>
 
+let RECOVERY=/type=recovery/.test(location.hash);
 const sb=supabase.createClient('https://rfkwqzdbqzfyrlqkukib.supabase.co','sb_publishable_MVlmpLwHJ-JZm5V1yUnPEA_cuk0GuP9');
 const U={kg:'কেজি',g:'গ্রাম',piece:'টি',litre:'লিটার',pack:'প্যাক'};
 const $=s=>document.querySelector(s);
@@ -48,10 +49,27 @@ function authBox(){
   return `<div class="card"><h2 style="margin:4px 0 8px">${WHO}</h2><div class="tabs"><button class="${r?'':'on'}" onclick="R.mode='login';render()">লগইন</button><button class="${r?'on':''}" onclick="R.mode='reg';render()">নতুন রেজিস্ট্রেশন</button></div>
   ${r?`<input id="nm" placeholder="${NMPH}"><input id="ph" type="tel" inputmode="numeric" maxlength="10" placeholder="মোবাইল নম্বর (১০ সংখ্যা)">`:''}
   <input id="em" type="email" placeholder="ইমেইল"><input id="pw" type="password" placeholder="পাসওয়ার্ড${r?' (নিজে ঠিক করুন, কমপক্ষে ৬ অক্ষর)':''}">
-  <button class="btn big" onclick="${r?'reg()':'login()'}">${r?'রেজিস্ট্রেশন করুন':'লগইন করুন'}</button>
+  <button class="btn big" onclick="${r?'reg()':'login()'}">${r?'রেজিস্ট্রেশন করুন':'লগইন করুন'}</button>${r?'':'<button style="background:none;border:0;color:var(--pri);font:inherit;font-weight:600;padding:8px 0" onclick="forgot()">পাসওয়ার্ড ভুলে গেছেন?</button>'}
   ${r?'<small>রেজিস্ট্রেশনের পর অ্যাডমিন অনুমোদন দিলে কাজ শুরু করতে পারবেন।</small>':''}</div>`;
 }
 function applyBox(){return `<div class="card"><h3>${WHO}: আবেদন করুন</h3><input id="nm" placeholder="${NMPH}"><input id="ph" type="tel" inputmode="numeric" maxlength="10" placeholder="মোবাইল নম্বর (১০ সংখ্যা)"><button class="btn big" onclick="apply($('#nm').value.trim(),$('#ph').value.trim())">আবেদন জমা দিন</button></div>`}
+
+async function forgot(){
+  const em=($('#em')&&$('#em').value||'').trim();
+  if(!em)return toast('আগে উপরের ঘরে আপনার ইমেইল লিখুন');
+  const r=await sb.auth.resetPasswordForEmail(em,{redirectTo:location.origin+location.pathname});
+  if(r.error)return toast(r.error.message);
+  toast('ইমেইলে রিসেটের লিংক পাঠানো হয়েছে। ইনবক্স ও স্প্যাম দেখুন।');
+}
+function recBox(){return `<div class="card"><h3>🔑 নতুন পাসওয়ার্ড দিন</h3><input id="np" type="password" placeholder="নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)"><input id="np2" type="password" placeholder="আবার লিখুন"><button class="btn big" onclick="setPw()">পাসওয়ার্ড সেভ করুন</button></div>`}
+async function setPw(){
+  const a=$('#np').value,b=$('#np2').value;
+  if(a.length<6)return toast('কমপক্ষে ৬ অক্ষরের পাসওয়ার্ড দিন');
+  if(a!==b)return toast('দুটো পাসওয়ার্ড মেলেনি');
+  const r=await sb.auth.updateUser({password:a});
+  if(r.error)return toast(r.error.message);
+  RECOVERY=false;history.replaceState(null,'',location.pathname+location.search);toast('নতুন পাসওয়ার্ড সেভ হয়েছে ✅');await refresh();
+}
 async function login(){
   const r=await sb.auth.signInWithPassword({email:$('#em').value.trim(),password:$('#pw').value});
   if(r.error)return toast('ইমেইল বা পাসওয়ার্ড ভুল');R.user=r.data.user;await refresh();
@@ -77,6 +95,7 @@ async function refresh(){
   render();
 }
 function gate(){
+  if(RECOVERY)return recBox();
   if(!R.user)return authBox();
   if(R.st==='none')return applyBox();
   if(R.st==='pending')return `<div class="card"><h3>⏳ অনুমোদনের অপেক্ষায়</h3><p>অ্যাডমিন অনুমোদন দিলে এখানেই কাজ দেখা যাবে। পেজটা খোলা রাখুন বা পরে আবার লগইন করুন।</p></div>`;
@@ -127,5 +146,6 @@ function render(){
   (R.tab==='a'?(R.a.length?R.a.map(availCard).join(''):'<div style="text-align:center;color:var(--mut);padding:50px">এখন কোনো নতুন অর্ডার নেই</div>'):(R.b.length?R.b.map(card).join(''):'<div style="text-align:center;color:var(--mut);padding:50px">এখন কোনো ডেলিভারি নেই</div>'));
 }
 
+sb.auth.onAuthStateChange(e=>{if(e==='PASSWORD_RECOVERY'){RECOVERY=true;render()}});
 (async()=>{const {data}=await sb.auth.getSession();R.user=(data.session&&data.session.user)||null;await refresh();setInterval(()=>{if(R.user&&R.st==='active')loadData().then(render);else if(R.user&&R.st==='pending')refresh()},10000)})();
 </script></body></html>
