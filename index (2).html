@@ -56,9 +56,33 @@ nav button.on{color:var(--pri);font-weight:700}
 nav span{display:block;font-size:22px;line-height:1.1;position:relative}
 nav b{position:absolute;top:-4px;margin-left:2px;background:var(--red);color:#fff;font-size:11px;border-radius:9px;padding:0 5px}
 #toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:#222;color:#fff;border-radius:10px;padding:10px 16px;font-size:14px;max-width:90%;display:none;z-index:9;text-align:center}
+
+/* colourful theme */
+:root{--g1:#24306e;--g2:#7a2fa0}
+@media (prefers-color-scheme:dark){:root{--g1:#3a4ab0;--g2:#8a3fb0}}
+body{background:linear-gradient(160deg,var(--bg),var(--soft))}
+#wm{position:fixed;inset:0;z-index:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(86px,1fr));grid-auto-rows:86px;overflow:hidden;pointer-events:none;opacity:.13}
+#wm span{font-size:38px;display:grid;place-items:center}
+main{position:relative;z-index:1}
+header{background:linear-gradient(90deg,var(--g1),var(--g2));color:#fff}
+.card{background:color-mix(in srgb,var(--card) 90%,transparent);box-shadow:0 2px 8px #0001}
+.btn{background:linear-gradient(90deg,var(--g1),var(--g2));color:#fff}
+.btn.add{background:var(--cb);color:var(--cc);border:1px solid var(--cc)}
+.chip.on{background:linear-gradient(90deg,var(--g1),var(--g2));color:#fff;border-color:transparent}
+.pc{--cc:#4f5bd5;--cb:#eceefd;border-top:4px solid var(--cc);box-shadow:0 2px 8px #0001}
+.pc.c-vegetables{--cc:#2e9e4f;--cb:#e4f6ea}
+.pc.c-chicken{--cc:#e8590c;--cb:#ffeee0}
+.pc.c-grocery{--cc:#c98a00;--cb:#fff5d6}
+@media (prefers-color-scheme:dark){.pc{--cc:#9aa6ff;--cb:#1f2447}.pc.c-vegetables{--cc:#6fdc8c;--cb:#16301f}.pc.c-chicken{--cc:#ffa466;--cb:#33200f}.pc.c-grocery{--cc:#ffd24d;--cb:#332a0a}}
+.img{height:64px;font-size:34px;background:var(--cb)}
+.pc>b{color:var(--cc);font-size:17px;font-weight:700}
+.pr{color:var(--cc);font-size:18px}
+.st{background:linear-gradient(90deg,var(--g1),var(--g2))}
+nav button.on{color:var(--g2)}
 </style>
 </head>
 <body>
+<div id="wm"></div>
 <header><h1 id="shop"></h1></header>
 <main id="app"><div class="empty">লোড হচ্ছে…</div></main>
 <nav id="nav"></nav>
@@ -115,7 +139,7 @@ function card(p){
   const out=+p.stock<+p.min_qty,cat=S.cats.find(c=>c.id===p.category_id),em=EM[cat&&cat.name_en]||'🛒';
   const mq=(p.unit==='piece'||p.unit==='pack')?'':`<small>ন্যূনতম ${num(p.min_qty)} ${U[p.unit]}</small>`;
   const ctl=out?'<small>স্টক নেই</small>':S.cart[p.id]?stepper(p):`<button class="btn add" onclick="chg('${p.id}',1)">যোগ করুন</button>`;
-  return `<div class="pc"><div class="img">${p.image_url?`<img src="${esc(p.image_url)}" alt="" loading="lazy">`:em}</div><b>${esc(nm(p))}</b><small>${esc(p.name_en)}</small><div class="pr">${rs(p.price)}<small> / ${U[p.unit]}</small>${+p.mrp>+p.price?`<s>${rs(p.mrp)}</s>`:''}</div>${mq}${ctl}</div>`;
+  return `<div class="pc c-${esc((cat&&cat.name_en||'').toLowerCase())}"><div class="img">${p.image_url?`<img src="${esc(p.image_url)}" alt="" loading="lazy">`:em}</div><b>${esc(nm(p))}</b><small>${esc(p.name_en)}</small><div class="pr">${rs(p.price)}<small> / ${U[p.unit]}</small>${+p.mrp>+p.price?`<s>${rs(p.mrp)}</s>`:''}</div>${mq}${ctl}</div>`;
 }
 function drawGrid(){
   const q=S.q.toLowerCase(),l=S.prods.filter(p=>(S.cat==='all'||p.category_id===S.cat)&&(!q||(p.name_en+(p.name_bn||'')).toLowerCase().includes(q)));
@@ -222,6 +246,7 @@ function render(){
 }
 (async()=>{
   $('#shop').textContent=SHOP;
+  const WM=['🍅','🥕','🥚','🍗','🥛','🧅','🥔','🌽','🍋','🥬','🍞','🧂'];$('#wm').innerHTML=Array.from({length:90},(_,i)=>`<span style="transform:rotate(${i%2?14:-14}deg)">${WM[(i*5)%WM.length]}</span>`).join('');
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
   const {data}=await sb.auth.getSession();S.user=(data.session&&data.session.user)||null;
   sb.auth.onAuthStateChange((e,s)=>{const u=(s&&s.user)||null;if((u?u.id:0)!==(S.user?S.user.id:0)){S.user=u;loadMine().then(render)}});

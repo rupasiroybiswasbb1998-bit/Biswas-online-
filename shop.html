@@ -1,73 +1,113 @@
 <!DOCTYPE html>
-<html lang="bn">
-<head>
-<meta charset="utf-8">
+<html lang="bn"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1b5e20">
-<meta name="robots" content="noindex">
-<title>দোকান</title>
+<meta name="robots" content="noindex"><title>দোকান প্যানেল</title>
 <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <style>
-:root{--bg:#f3f5f8;--card:#fff;--tx:#1d2433;--mut:#6a7388;--pri:#1b5e20;--on:#fff;--bd:#e0e4ec;--red:#c62828;--soft:#e6f2e7}
-@media (prefers-color-scheme:dark){:root{--bg:#10131c;--card:#1a1f2d;--tx:#eef0f6;--mut:#9aa3b8;--pri:#66bb6a;--on:#10131c;--bd:#2a3144;--red:#ef7a7a;--soft:#1f3322}}
+:root{--bg:#f2f6f4;--card:#ffffffee;--tx:#1b2a27;--mut:#62736f;--pri:#0f7b6c;--bd:#d9e5e1;--red:#c62828;--soft:#e3f3ef;--g1:#e8590c;--g2:#b5179e}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1514;--card:#17211fee;--tx:#e9f3f0;--mut:#93a8a3;--pri:#4fd1b8;--bd:#263431;--red:#ef7a7a;--soft:#1b2d29}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 'Hind Siliguri',system-ui,sans-serif}
-header{position:sticky;top:0;z-index:5;background:#1b5e20;color:#fff;padding:12px 16px;padding-top:calc(12px + env(safe-area-inset-top,0px));display:flex;justify-content:space-between;align-items:center}
-header h1{margin:0;font-size:18px}header button{background:none;border:1px solid #8bc34a88;color:#fff;border-radius:8px;padding:4px 10px;font:inherit;font-size:13px}
-main{padding:12px 12px 40px;max-width:640px;margin:auto}
+body{margin:0;background:linear-gradient(160deg,var(--bg),var(--soft));color:var(--tx);font:16px/1.5 'Hind Siliguri',system-ui,sans-serif;min-height:100vh}
+#wm{position:fixed;inset:0;z-index:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(86px,1fr));grid-auto-rows:86px;overflow:hidden;pointer-events:none;opacity:.13}
+#wm span{font-size:38px;display:grid;place-items:center}
+header{position:sticky;top:0;z-index:5;background:linear-gradient(90deg,var(--g1),var(--g2));color:#fff;padding:12px 16px 16px;padding-top:calc(12px + env(safe-area-inset-top,0px));display:flex;justify-content:space-between;align-items:center}
+header h1{margin:0;font-size:20px}header button{background:#ffffff22;border:1px solid #fff8;color:#fff;border-radius:8px;padding:4px 10px;font:inherit;font-size:13px}
+header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:5px;background:repeating-linear-gradient(90deg,#f4b400 0 14px,#c62828 14px 20px,#f4b400 20px 24px,transparent 24px 30px)}
+main{position:relative;z-index:1;padding:14px 12px 60px;max-width:640px;margin:auto}
 small{color:var(--mut);font-size:13px}
-.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin:10px 0}
-.sp{display:flex;justify-content:space-between;gap:8px;padding:2px 0}
-.tot{font-weight:700;border-top:1px dashed var(--bd);margin-top:6px;padding-top:8px;font-size:18px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:12px;margin:10px 0;box-shadow:0 2px 8px #0001}
+.sp{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:3px 0}.tot{font-weight:700;border-top:1px dashed var(--bd);margin-top:6px;padding-top:8px}
 input{width:100%;font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px;margin:4px 0}
-.btn{border:0;background:var(--pri);color:var(--on);border-radius:10px;padding:11px 14px;font:inherit;font-weight:600;margin:6px 6px 0 0}
-.btn.s{background:var(--soft);color:var(--pri)}.btn.big{width:100%;margin:8px 0 0}
+.btn{border:0;background:linear-gradient(90deg,var(--g1),var(--g2));color:#fff;border-radius:10px;padding:10px 16px;font:inherit;font-weight:600;margin:6px 0 0;width:100%}
+.btn.s{background:var(--soft);color:var(--pri)}.btn.big{padding:13px;font-size:17px}
 .tag{font-size:13px;font-weight:600;border-radius:12px;padding:1px 10px;background:var(--soft);color:var(--pri)}
-.pay{background:var(--soft);border-radius:10px;padding:8px 10px;margin-top:8px}
+.tabs{display:flex;gap:8px;margin:4px 0 8px}.tabs button{flex:1;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:20px;padding:8px;font:inherit}.tabs button.on{background:linear-gradient(90deg,var(--g1),var(--g2));color:#fff;border-color:transparent}
+.pay{margin-top:8px;padding:8px;border-radius:10px;background:var(--soft)}
 a{color:var(--pri);font-weight:600}
 #toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);background:#222;color:#fff;border-radius:10px;padding:10px 16px;font-size:14px;max-width:90%;display:none;z-index:9;text-align:center}
-</style>
-</head>
-<body>
-<header><h1>🏪 দোকান প্যানেল</h1><div><button onclick="load()">🔄</button> <button id="lo" onclick="logout()" style="display:none">লগআউট</button></div></header>
-<main id="app"><div style="text-align:center;padding:40px;color:var(--mut)">লোড হচ্ছে…</div></main>
-<div id="toast"></div>
+</style></head>
+<body><div id="wm"></div>
+<header><h1>🏪 দোকান প্যানেল</h1><div><button id="bell" onclick="toggleBell()">🔔 বন্ধ</button> <button id="lo" onclick="logout()" style="display:none">লগআউট</button></div></header>
+<main id="app"></main><div id="toast"></div>
 <script>
+
 const sb=supabase.createClient('https://rfkwqzdbqzfyrlqkukib.supabase.co','sb_publishable_MVlmpLwHJ-JZm5V1yUnPEA_cuk0GuP9');
 const U={kg:'কেজি',g:'গ্রাম',piece:'টি',litre:'লিটার',pack:'প্যাক'};
-let R={user:null,ok:false,items:[],err:''};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const bn=s=>String(s).replace(/\d/g,d=>'০১২৩৪৫৬৭৮৯'[d]);
-const num=n=>bn(+(+n).toFixed(2));
-let tt;function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(tt);tt=setTimeout(()=>t.style.display='none',3500)}
-async function load(){
-  if(!R.user)return;
-  const r=await sb.rpc('shop_orders');
-  if(r.error){R.ok=false;R.err=r.error.message}else{R.ok=true;R.items=r.data||[]}
-  render();
+const num=n=>bn(+(+n).toFixed(2));const rs=n=>'₹'+num(n);
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(tt);tt=setTimeout(()=>t.style.display='none',3800)}
+let ac;function beep(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();[0,.3,.6].forEach(t=>{const o=ac.createOscillator(),g=ac.createGain();o.connect(g);g.connect(ac.destination);o.frequency.value=880;g.gain.value=.3;o.start(ac.currentTime+t);o.stop(ac.currentTime+t+.18)});if(navigator.vibrate)navigator.vibrate([300,150,300])}catch(e){}}
+let R={user:null,st:'none',tab:'a',mode:'login',prev:null,sound:false,a:[],b:[]};
+function toggleBell(){R.sound=!R.sound;$('#bell').textContent=R.sound?'🔔 চালু':'🔔 বন্ধ';if(R.sound){beep();toast('নতুন অর্ডার এলে আওয়াজ হবে (পেজ খোলা রাখুন)')}}
+$('#wm').innerHTML=Array.from({length:90},(_,i)=>`<span style="transform:rotate(${i%2?14:-14}deg)">${WM[(i*7)%WM.length]}</span>`).join('');
+function authBox(){
+  const r=R.mode==='reg';
+  return `<div class="card"><h2 style="margin:4px 0 8px">${WHO}</h2><div class="tabs"><button class="${r?'':'on'}" onclick="R.mode='login';render()">লগইন</button><button class="${r?'on':''}" onclick="R.mode='reg';render()">নতুন রেজিস্ট্রেশন</button></div>
+  ${r?`<input id="nm" placeholder="${NMPH}"><input id="ph" type="tel" inputmode="numeric" maxlength="10" placeholder="মোবাইল নম্বর (১০ সংখ্যা)">`:''}
+  <input id="em" type="email" placeholder="ইমেইল"><input id="pw" type="password" placeholder="পাসওয়ার্ড${r?' (নিজে ঠিক করুন, কমপক্ষে ৬ অক্ষর)':''}">
+  <button class="btn big" onclick="${r?'reg()':'login()'}">${r?'রেজিস্ট্রেশন করুন':'লগইন করুন'}</button>
+  ${r?'<small>রেজিস্ট্রেশনের পর অ্যাডমিন অনুমোদন দিলে কাজ শুরু করতে পারবেন।</small>':''}</div>`;
 }
-async function mark(id,v){
-  const r=await sb.rpc('shop_update',{p_item:id,p_ready:v});
-  if(r.error)return toast(r.error.message);
-  await load();
-}
+function applyBox(){return `<div class="card"><h3>${WHO}: আবেদন করুন</h3><input id="nm" placeholder="${NMPH}"><input id="ph" type="tel" inputmode="numeric" maxlength="10" placeholder="মোবাইল নম্বর (১০ সংখ্যা)"><button class="btn big" onclick="apply($('#nm').value.trim(),$('#ph').value.trim())">আবেদন জমা দিন</button></div>`}
 async function login(){
   const r=await sb.auth.signInWithPassword({email:$('#em').value.trim(),password:$('#pw').value});
-  if(r.error)return toast(r.error.message);R.user=r.data.user;await load();
+  if(r.error)return toast('ইমেইল বা পাসওয়ার্ড ভুল');R.user=r.data.user;await refresh();
 }
-async function logout(){await sb.auth.signOut();R.user=null;R.ok=false;render()}
+async function reg(){
+  const nm=$('#nm').value.trim(),ph=$('#ph').value.trim(),em=$('#em').value.trim(),pw=$('#pw').value;
+  if(nm.length<2||!/^\d{10}$/.test(ph)||!em||pw.length<6)return toast('নাম, ১০ সংখ্যার নম্বর, ইমেইল ও কমপক্ষে ৬ অক্ষরের পাসওয়ার্ড দিন');
+  const r=await sb.auth.signUp({email:em,password:pw,options:{data:{name:nm}}});
+  if(r.error)return toast(r.error.message.includes('registered')?'এই ইমেইলে অ্যাকাউন্ট আছে। লগইন করে আবেদন করুন':r.error.message);
+  if(!r.data.session)return toast('ইমেইল যাচাই করে লগইন করুন');
+  R.user=r.data.user;await apply(nm,ph);
+}
+async function apply(nm,ph){
+  const r=await sb.rpc('register_partner',{p_role:ROLE,p_name:nm,p_phone:ph});
+  if(r.error)return toast(r.error.message.includes('profiles_phone')?'এই নম্বর আগেই ব্যবহার হয়েছে':r.error.message);
+  await refresh();toast('আবেদন জমা হয়েছে ✅');
+}
+async function logout(){await sb.auth.signOut();R.user=null;R.st='none';R.a=[];R.b=[];render()}
+async function refresh(){
+  if(!R.user){render();return}
+  const s=await sb.rpc('my_partner',{p_role:ROLE});R.st=s.error?'none':(s.data||'none');
+  if(R.st==='active')await loadData();
+  render();
+}
+function gate(){
+  if(!R.user)return authBox();
+  if(R.st==='none')return applyBox();
+  if(R.st==='pending')return `<div class="card"><h3>⏳ অনুমোদনের অপেক্ষায়</h3><p>অ্যাডমিন অনুমোদন দিলে এখানেই কাজ দেখা যাবে। পেজটা খোলা রাখুন বা পরে আবার লগইন করুন।</p></div>`;
+  if(R.st==='off')return `<div class="card"><h3>অ্যাকাউন্ট বন্ধ আছে</h3><p>মালিকের সাথে যোগাযোগ করুন।</p></div>`;
+  return null;
+}
+function newAlert(n){if(R.prev!==null&&n>R.prev){toast('🔔 নতুন অর্ডার এসেছে!');if(R.sound)beep()}R.prev=n}
+
+const ROLE='shop',WHO='🏪 দোকান',NMPH='দোকানের নাম',WM=['🏪','🧺','🥕','🍗','🥚','🧅','🥔','🛒'];
+async function loadData(){
+  const r=await sb.rpc('shop_orders');R.b=r.data||[];
+  newAlert(new Set(R.b.filter(i=>i.status==='placed'&&!i.accepted).map(i=>i.order_id)).size);
+}
+async function acceptOrder(id){const r=await sb.rpc('shop_accept',{p_order:id});if(r.error)return toast(r.error.message);await refresh();toast('অর্ডার নেওয়া হয়েছে ✅')}
+async function mark(id,v){const r=await sb.rpc('shop_update',{p_item:id,p_ready:v});if(r.error)return toast(r.error.message);await refresh()}
+function groups(f){const g={};R.b.filter(f).forEach(i=>(g[i.order_id]=g[i.order_id]||[]).push(i));return Object.values(g)}
+function newCard(l){
+  return `<div class="card"><div class="sp"><b>অর্ডার #${bn(l[0].order_no)}</b><span class="tag">নতুন</span></div>`+l.map(i=>`<div class="sp"><span><b>${esc(i.product_name)}</b></span><span>${num(i.qty)} ${U[i.unit]||''}</span></div>`).join('')+
+  `<button class="btn big" onclick="acceptOrder('${l[0].order_id}')">✅ অর্ডার নিলাম</button></div>`;
+}
+function prepCard(l){
+  const all=l.every(x=>x.ready);
+  return `<div class="card"><div class="sp"><b>অর্ডার #${bn(l[0].order_no)}</b><span class="tag">${all?'সব তৈরি ✅':'তৈরি করতে হবে'}</span></div>`+l.map(i=>`<div class="sp" style="padding:8px 0"><span><b>${esc(i.product_name)}</b><br><small>${num(i.qty)} ${U[i.unit]||''}</small></span>${i.ready?`<button class="btn s" style="margin:0;width:auto" onclick="mark('${i.item_id}',false)">✅ তৈরি</button>`:`<button class="btn" style="margin:0;width:auto" onclick="mark('${i.item_id}',true)">তৈরি করেছি</button>`}</div>`).join('')+`</div>`;
+}
 function render(){
   $('#lo').style.display=R.user?'':'none';
-  if(!R.user){$('#app').innerHTML=`<div class="card"><h3>লগইন</h3><input id="em" type="email" placeholder="ইমেইল"><input id="pw" type="password" placeholder="পাসওয়ার্ড"><button class="btn big" onclick="login()">লগইন</button></div>`;return}
-  if(!R.ok){$('#app').innerHTML=`<div class="card"><h3>এই অ্যাকাউন্ট দোকান হিসেবে যোগ করা নেই</h3><p>মালিককে বলুন অ্যাডমিন সেটিংসে আপনার মোবাইল নম্বর যোগ করতে।</p><small>${esc(R.err)}</small></div>`;return}
-  const g={};R.items.forEach(i=>(g[i.order_no]=g[i.order_no]||[]).push(i));
-  const ks=Object.keys(g);
-  $('#app').innerHTML=ks.length?ks.map(k=>{const l=g[k],all=l.every(x=>x.ready);
-    return `<div class="card"><div class="sp"><b>অর্ডার #${bn(k)}</b><span class="tag">${all?'সব তৈরি ✅':'তৈরি করতে হবে'}</span></div>`+l.map(i=>`<div class="sp" style="padding:8px 0"><span><b>${esc(i.product_name)}</b><br><small>${num(i.qty)} ${U[i.unit]||''}</small></span>${i.ready?`<button class="btn s" style="margin:0" onclick="mark('${i.item_id}',false)">✅ তৈরি</button>`:`<button class="btn" style="margin:0" onclick="mark('${i.item_id}',true)">তৈরি করেছি</button>`}</div>`).join('')+`</div>`}).join(''):'<div style="text-align:center;color:var(--mut);padding:50px">এখন কোনো পণ্য তৈরি করার নেই</div>';
+  const g=gate();if(g){$('#app').innerHTML=g;return}
+  const n=groups(i=>i.status==='placed'),p=groups(i=>i.status!=='placed');
+  $('#app').innerHTML=`<div class="tabs"><button class="${R.tab==='a'?'on':''}" onclick="R.tab='a';render()">🆕 নতুন${n.length?' ('+bn(n.length)+')':''}</button><button class="${R.tab==='b'?'on':''}" onclick="R.tab='b';render()">🧺 তৈরি করতে হবে${p.length?' ('+bn(p.length)+')':''}</button></div>`+
+  (R.tab==='a'?(n.length?n.map(newCard).join(''):'<div style="text-align:center;color:var(--mut);padding:50px">এখন কোনো নতুন অর্ডার নেই</div>'):(p.length?p.map(prepCard).join(''):'<div style="text-align:center;color:var(--mut);padding:50px">তৈরি করার মতো কিছু নেই</div>'));
 }
-(async()=>{const {data}=await sb.auth.getSession();R.user=(data.session&&data.session.user)||null;await load();render();setInterval(load,20000)})();
-</script>
-</body>
-</html>
+
+(async()=>{const {data}=await sb.auth.getSession();R.user=(data.session&&data.session.user)||null;await refresh();setInterval(()=>{if(R.user&&R.st==='active')loadData().then(render);else if(R.user&&R.st==='pending')refresh()},10000)})();
+</script></body></html>

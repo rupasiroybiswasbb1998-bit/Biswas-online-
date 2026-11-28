@@ -71,7 +71,7 @@ async function loadAll(){
 }
 function nav(){
   const n=A.orders.filter(o=>o.status==='placed').length;
-  $('#nav').innerHTML=[['orders','📦 অর্ডার'+(n?' ('+bn(n)+')':'')],['hist','🕘 ইতিহাস'],['prods','🥬 পণ্য'],['set','⚙️ সেটিংস']].map(([t,l])=>`<button class="${A.tab===t?'on':''}" onclick="A.tab='${t}';render()">${l}</button>`).join('');
+  $('#nav').innerHTML=[['orders','📦 অর্ডার'+(n?' ('+bn(n)+')':'')],['hist','🕘 ইতিহাস'],['prods','🥬 পণ্য'],['set','⚙️ সেটিংস'+(pc()?' ('+bn(pc())+')':'')]].map(([t,l])=>`<button class="${A.tab===t?'on':''}" onclick="A.tab='${t}';render()">${l}</button>`).join('');
 }
 function vLogin(msg){
   return `<div class="card"><h3>${msg||'অ্যাডমিন লগইন'}</h3><input id="em" type="email" placeholder="ইমেইল"><input id="pw" type="password" placeholder="পাসওয়ার্ড"><button class="btn big" onclick="login()">লগইন</button></div>`;
@@ -197,6 +197,19 @@ function riderSel(o){return `<select onchange="assign('${o.id}',this.value)"><op
 async function assign(id,v){if(fail(await sb.from('orders').update({rider_id:v||null}).eq('id',id)))return;await loadAll();render();toast(v?'রাইডার ঠিক হয়েছে ✅':'রাইডার সরানো হয়েছে')}
 async function addRider(){const ph=$('#rd_ph').value.trim();if(!/^\d{10}$/.test(ph))return toast('১০ সংখ্যার মোবাইল নম্বর দিন');if(fail(await sb.rpc('add_rider',{p_phone:ph})))return;await loadAll();render();toast('রাইডার যোগ হয়েছে ✅')}
 async function toggleRider(id,on){if(fail(await sb.from('riders').update({is_active:on}).eq('user_id',id)))return;await loadAll();render()}
+const pc=()=>A.riders.filter(r=>r.pending).length+(A.shops||[]).filter(x=>x.pending).length;
+function pendHtml(){
+  const p=[...A.riders.filter(r=>r.pending).map(r=>({t:'riders',k:'user_id',id:r.user_id,n:r.name,p:r.phone,l:'🛵 রাইডার'})),...(A.shops||[]).filter(x=>x.pending).map(x=>({t:'shops',k:'id',id:x.id,n:x.name,p:x.phone,l:'🏪 দোকান'}))];
+  if(!p.length)return '';
+  return `<div class="card" style="border-color:#f4b400"><h3>⏳ অনুমোদনের অপেক্ষায় (${bn(p.length)})</h3>`+p.map(x=>`<div class="sp"><span><b>${esc(x.n)}</b> <small>${x.l} · ${esc(x.p||'')}</small></span><span><button class="btn" style="margin:0" onclick="approve('${x.t}','${x.k}','${x.id}')">অনুমোদন</button> <button class="btn d" style="margin:0" onclick="rejectP('${x.t}','${x.k}','${x.id}')">বাতিল</button></span></div>`).join('')+`</div>`;
+}
+async function approve(t,k,id){if(fail(await sb.from(t).update({is_active:true,pending:false}).eq(k,id)))return;await loadAll();render();toast('অনুমোদন হয়েছে ✅')}
+async function rejectP(t,k,id){if(!confirm('আবেদন বাতিল করবেন?'))return;if(fail(await sb.from(t).delete().eq(k,id)))return;await loadAll();render()}
+function linksHtml(){
+  const b=location.href.replace(/[^\/]*$/,''),L=[['🛵 রাইডারের লিংক',b+'rider.html'],['🏪 দোকানের লিংক',b+'shop.html'],['🛒 কাস্টমারের লিংক',b]];
+  return `<div class="card"><h3>শেয়ার করার লিংক</h3>`+L.map(([n,u])=>`<div class="sp"><span><b>${n}</b><br><small style="word-break:break-all">${u}</small></span><button class="btn s" style="margin:0" onclick="shareLink('${u}')">শেয়ার</button></div>`).join('')+`</div>`;
+}
+function shareLink(u){if(navigator.share)navigator.share({url:u}).catch(()=>{});else if(navigator.clipboard){navigator.clipboard.writeText(u);toast('লিংক কপি হয়েছে')}else prompt('লিংক কপি করুন',u)}
 async function addShop(){const ph=$('#sh_ph').value.trim(),nm=$('#sh_nm').value.trim();if(!nm||!/^\d{10}$/.test(ph))return toast('দোকানের নাম ও ১০ সংখ্যার নম্বর দিন');if(fail(await sb.rpc('add_shop',{p_phone:ph,p_name:nm})))return;await loadAll();render();toast('দোকান যোগ হয়েছে ✅')}
 async function toggleShop(id,on){if(fail(await sb.from('shops').update({is_active:on}).eq('id',id)))return;await loadAll();render()}
 async function loadHist(){
@@ -226,16 +239,16 @@ function checkNew(){
 }
 function vSet(){
   const s=A.set;
-  return `<div class="card"><div class="sp"><b>দোকান খোলা আছে</b><input type="checkbox" id="s_open" ${s.is_open?'checked':''}></div><small>বন্ধ করলে কাস্টমাররা নতুন অর্ডার দিতে পারবে না।</small>
+  return pendHtml()+linksHtml()+`<div class="card"><div class="sp"><b>দোকান খোলা আছে</b><input type="checkbox" id="s_open" ${s.is_open?'checked':''}></div><small>বন্ধ করলে কাস্টমাররা নতুন অর্ডার দিতে পারবে না।</small>
   <label><small>ন্যূনতম অর্ডার (₹)</small><input id="s_min" type="number" value="${s.min_order}"></label>
   <label><small>ডেলিভারি চার্জ (₹)</small><input id="s_fee" type="number" value="${s.delivery_fee}"></label>
   <label><small>এর বেশি অর্ডারে ডেলিভারি ফ্রি (₹)</small><input id="s_free" type="number" value="${s.free_delivery_above}"></label>
   <label><small>UPI ID (যেমন name@upi), কাস্টমার এই ID-তে পে করবে</small><input id="s_upi" value="${esc(s.upi_id||'')}" placeholder="name@upi"></label>
   <button class="btn big" onclick="saveSet()">সেভ করুন</button></div>
-  <div class="card"><h3>ডেলিভারি পার্টনার</h3>${A.riders.map(r=>`<div class="sp"><span>${esc(r.name)} <small>${esc(r.phone||'')}</small></span><button class="btn ${r.is_active?'d':'s'}" style="margin:0" onclick="toggleRider('${r.user_id}',${!r.is_active})">${r.is_active?'বন্ধ করুন':'চালু করুন'}</button></div>`).join('')}
+  <div class="card"><h3>ডেলিভারি পার্টনার</h3>${A.riders.filter(r=>!r.pending).map(r=>`<div class="sp"><span>${esc(r.name)} <small>${esc(r.phone||'')}</small></span><button class="btn ${r.is_active?'d':'s'}" style="margin:0" onclick="toggleRider('${r.user_id}',${!r.is_active})">${r.is_active?'বন্ধ করুন':'চালু করুন'}</button></div>`).join('')}
   <input id="rd_ph" type="tel" inputmode="numeric" maxlength="10" placeholder="রাইডারের মোবাইল নম্বর (১০ সংখ্যা)">
   <button class="btn big" onclick="addRider()">রাইডার যোগ করুন</button><small>রাইডারকে আগে দোকানের অ্যাপে ওই নম্বর দিয়ে সাইন আপ করতে হবে।</small></div>
-  <div class="card"><h3>সরবরাহকারী দোকান</h3>${(A.shops||[]).map(x=>`<div class="sp"><span>${esc(x.name)} <small>${esc(x.phone||'')}</small></span><button class="btn ${x.is_active?'d':'s'}" style="margin:0" onclick="toggleShop('${x.id}',${!x.is_active})">${x.is_active?'বন্ধ করুন':'চালু করুন'}</button></div>`).join('')}
+  <div class="card"><h3>সরবরাহকারী দোকান</h3>${(A.shops||[]).filter(x=>!x.pending).map(x=>`<div class="sp"><span>${esc(x.name)} <small>${esc(x.phone||'')}</small></span><button class="btn ${x.is_active?'d':'s'}" style="margin:0" onclick="toggleShop('${x.id}',${!x.is_active})">${x.is_active?'বন্ধ করুন':'চালু করুন'}</button></div>`).join('')}
   <input id="sh_nm" placeholder="দোকানের নাম"><input id="sh_ph" type="tel" inputmode="numeric" maxlength="10" placeholder="দোকান মালিকের মোবাইল নম্বর (১০ সংখ্যা)">
   <button class="btn big" onclick="addShop()">দোকান যোগ করুন</button><small>মালিককে আগে কাস্টমার লিংকে ওই নম্বর দিয়ে সাইন আপ করতে হবে। তারপর পণ্য এডিটে গিয়ে প্রতিটা পণ্যের দোকান বেছে দিন।</small></div>`;
 }
