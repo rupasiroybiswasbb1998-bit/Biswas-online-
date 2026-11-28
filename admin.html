@@ -287,14 +287,25 @@ function render(){
   $('#app').innerHTML=({orders:vOrders,hist:vHist,prods:vProds,set:vSet})[A.tab]();
   if(A.tab==='hist'&&A.hist===null&&!A.lh){A.lh=1;loadHist().finally(()=>A.lh=0)}
 }
+const withTimeout=(p,ms,label)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error(label+' সময়মতো সাড়া দেয়নি, ইন্টারনেট বা সেশন সমস্যা হতে পারে')),ms))]);
+function showErr(m){$('#nav').style.display='none';$('#app').innerHTML=`<div class="card"><h3>⚠️ সমস্যা হয়েছে</h3><p style="word-break:break-word">${esc(m)}</p><button class="btn big" onclick="hardReset()">সেশন মুছে আবার লগইন করুন</button><button class="btn s big" onclick="location.reload()">পেজ রিলোড করুন</button></div>`}
+function hardReset(){try{Object.keys(localStorage).filter(k=>k.indexOf('sb-')===0||k.indexOf('supabase')>=0).forEach(k=>localStorage.removeItem(k))}catch(e){}location.href=location.pathname}
 async function boot(){
-  const {data}=await sb.auth.getSession();A.user=(data.session&&data.session.user)||null;A.admin=false;
-  if(A.user){const r=await sb.from('admins').select('user_id').eq('user_id',A.user.id).maybeSingle();A.admin=!!(r.data);if(A.admin)await loadAll()}
-  render();
+  try{
+    const {data}=await withTimeout(sb.auth.getSession(),8000,'লগইন যাচাই');
+    A.user=(data.session&&data.session.user)||null;A.admin=false;
+    if(A.user){
+      const r=await withTimeout(sb.from('admins').select('user_id').eq('user_id',A.user.id).maybeSingle(),10000,'অ্যাডমিন যাচাই');
+      if(r.error)throw new Error('অ্যাডমিন যাচাই: '+r.error.message);
+      A.admin=!!(r.data);
+      if(A.admin)await withTimeout(loadAll(),15000,'ডেটা লোড');
+    }
+    render();
+  }catch(e){showErr(e&&e.message?e.message:String(e))}
 }
 sb.auth.onAuthStateChange(e=>{if(e==='PASSWORD_RECOVERY'){RECOVERY=true;render()}});
 boot();
-setInterval(async()=>{if(!A.admin)return;await loadAll();if(A.tab==='orders'&&!document.activeElement.matches('input,select,textarea'))render();else nav()},15000);
+setInterval(async()=>{if(!A.admin)return;try{await loadAll()}catch(e){return}if(A.tab==='orders'&&!document.activeElement.matches('input,select,textarea'))render();else nav()},15000);
 </script>
 </body>
 </html>
