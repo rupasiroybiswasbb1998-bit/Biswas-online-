@@ -50,7 +50,7 @@ const sb=supabase.createClient('https://rfkwqzdbqzfyrlqkukib.supabase.co','sb_pu
 const U={kg:'কেজি',g:'গ্রাম',piece:'টি',litre:'লিটার',pack:'প্যাক'};
 const ST={placed:'নতুন অর্ডার',confirmed:'নিশ্চিত',packing:'প্যাক হচ্ছে',out_for_delivery:'ডেলিভারিতে',delivered:'ডেলিভারি হয়েছে',cancelled:'বাতিল'};
 const NEXT={placed:['confirmed','অর্ডার নিশ্চিত করুন'],confirmed:['packing','প্যাকিং শুরু'],packing:['out_for_delivery','ডেলিভারিতে পাঠান'],out_for_delivery:['delivered','ডেলিভারি হয়েছে']};
-let A={prevNew:null,sound:false,user:null,admin:false,tab:'orders',flt:'active',orders:[],prods:[],cats:[],set:{}};
+let A={riders:[],hist:null,hf:new Date(Date.now()-29*864e5).toLocaleDateString('en-CA'),ht:new Date().toLocaleDateString('en-CA'),prevNew:null,sound:false,user:null,admin:false,tab:'orders',flt:'active',orders:[],prods:[],cats:[],set:{}};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const bn=s=>String(s).replace(/\d/g,d=>'০১২৩৪৫৬৭৮৯'[d]);
@@ -66,11 +66,12 @@ async function loadAll(){
     sb.from('delivery_settings').select('*').eq('id',1).maybeSingle()]);
   A.orders=o.data||[];A.prods=p.data||[];A.cats=c.data||[];A.set=s.data||{};
   if(o.error)toast(o.error.message);
+  const rd=await sb.from('riders').select('*');A.riders=rd.data||[];const sh=await sb.from('shops').select('*');A.shops=sh.data||[];
   checkNew();
 }
 function nav(){
   const n=A.orders.filter(o=>o.status==='placed').length;
-  $('#nav').innerHTML=[['orders','📦 অর্ডার'+(n?' ('+bn(n)+')':'')],['prods','🥬 পণ্য'],['set','⚙️ সেটিংস']].map(([t,l])=>`<button class="${A.tab===t?'on':''}" onclick="A.tab='${t}';render()">${l}</button>`).join('');
+  $('#nav').innerHTML=[['orders','📦 অর্ডার'+(n?' ('+bn(n)+')':'')],['hist','🕘 ইতিহাস'],['prods','🥬 পণ্য'],['set','⚙️ সেটিংস']].map(([t,l])=>`<button class="${A.tab===t?'on':''}" onclick="A.tab='${t}';render()">${l}</button>`).join('');
 }
 function vLogin(msg){
   return `<div class="card"><h3>${msg||'অ্যাডমিন লগইন'}</h3><input id="em" type="email" placeholder="ইমেইল"><input id="pw" type="password" placeholder="পাসওয়ার্ড"><button class="btn big" onclick="login()">লগইন</button></div>`;
@@ -92,10 +93,11 @@ function vOrderCard(o){
   <div>${esc(addrText(a))} <a href="https://www.google.com/maps/search/?api=1&query=${map}" target="_blank">📍 ম্যাপ</a></div>
   ${o.note?`<div style="color:var(--red)">নোট: ${esc(o.note)}</div>`:''}
   <div style="margin-top:8px"><small>আসল ওজন লিখুন (চিকেন/সবজি মাপার পর):</small>
-  ${(o.order_items||[]).map(i=>`<div class="sp"><span style="flex:1">${esc(i.product_name)}<br><small>অর্ডার ${num(i.ordered_qty)} ${U[i.unit]} · ${rs(i.price)}/${U[i.unit]}</small></span><input class="q" id="fq_${i.id}" type="number" step="0.01" min="0" value="${i.final_qty==null?i.ordered_qty:i.final_qty}" ${open?'':'disabled'}></div>`).join('')}</div>
+  ${(o.order_items||[]).map(i=>`<div class="sp"><span style="flex:1">${i.shop_ready?'✅ ':''}${esc(i.product_name)}<br><small>অর্ডার ${num(i.ordered_qty)} ${U[i.unit]} · ${rs(i.price)}/${U[i.unit]}</small></span><input class="q" id="fq_${i.id}" type="number" step="0.01" min="0" value="${i.final_qty==null?i.ordered_qty:i.final_qty}" ${open?'':'disabled'}></div>`).join('')}</div>
   <div class="sp"><span>পণ্য ${rs(o.subtotal)} + ডেলিভারি ${rs(o.delivery_fee)}</span><span>${rs(o.total)}</span></div>
   ${o.final_total!=null?`<div class="sp tot"><span>চূড়ান্ত বিল</span><span>${rs(o.final_total)}</span></div>`:''}
-  <div><small>পেমেন্ট: ${o.payment_method==='cod'?'ক্যাশ অন ডেলিভারি':o.payment_method} · ${o.payment_status==='paid'?'টাকা পাওয়া গেছে':'বাকি'}</small></div>
+  <div><small>পেমেন্ট: ${o.payment_method==='cod'?'ক্যাশ অন ডেলিভারি':'UPI'} · ${o.payment_status==='paid'?'টাকা পাওয়া গেছে':'বাকি'}</small></div>
+  ${open&&A.riders.length?riderSel(o):''}
   ${open?`<button class="btn s" onclick="bill('${o.id}')">বিল হিসাব করুন</button>`:''}
   ${nx?`<button class="btn" onclick="setStatus('${o.id}','${nx[0]}')">${nx[1]}</button>`:''}
   ${o.payment_status!=='paid'&&o.status!=='cancelled'?`<button class="btn s" onclick="paid('${o.id}')">টাকা পেয়েছি</button>`:''}
@@ -138,6 +140,7 @@ function prodCard(p){
   <label><small>একক</small><select id="un_${id}">${unitOpts(p.unit)}</select></label></div>
   <div class="g2"><label><small>দাম (₹ প্রতি ${u})</small><input id="pr_${id}" type="number" step="0.01" value="${p.price}"></label><label><small>MRP (ঐচ্ছিক)</small><input id="mp_${id}" type="number" step="0.01" value="${p.mrp==null?'':p.mrp}"></label></div>
   <div class="g2"><label><small>স্টক (${u})</small><input id="sk_${id}" type="number" step="0.01" value="${p.stock}"></label><label><small>ন্যূনতম পরিমাণ</small><input id="mq_${id}" type="number" step="0.01" value="${p.min_qty}"></label></div>
+  <label><small>কোন দোকান থেকে আসে</small><select id="sh_${id}"><option value="">— নেই —</option>${(A.shops||[]).map(x=>`<option value="${x.id}" ${x.id===p.shop_id?'selected':''}>${esc(x.name)}</option>`).join('')}</select></label>
   <label><small>কতটা করে বাড়বে</small><input id="stp_${id}" type="number" step="0.01" value="${p.step}"></label>
   <button class="btn" onclick="saveProd('${id}')">সেভ করুন</button><button class="btn d" onclick="delProd('${id}')">মুছুন</button></div>`;
 }
@@ -147,6 +150,7 @@ function vProds(){
   <select id="n_cat">${A.cats.map(c=>`<option value="${c.id}">${esc(c.name_bn||c.name_en)}</option>`).join('')}</select>
   <input id="n_bn" placeholder="বাংলা নাম"><input id="n_en" placeholder="ইংরেজি নাম">
   <select id="n_un">${unitOpts('piece')}</select>
+  <select id="n_shop"><option value="">দোকান বাছুন (ঐচ্ছিক)</option>${(A.shops||[]).map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select>
   <div class="g2"><input id="n_mq" type="number" step="0.01" placeholder="ন্যূনতম পরিমাণ (যেমন ০.৫)" value="1"><input id="n_st" type="number" step="0.01" placeholder="কতটা করে বাড়বে" value="1"></div>
   <div class="g2"><input id="n_pr" type="number" step="0.01" placeholder="দাম"><input id="n_mrp" type="number" step="0.01" placeholder="MRP (ঐচ্ছিক)"></div>
   <input id="n_sk" type="number" step="0.01" placeholder="স্টক">
@@ -174,7 +178,7 @@ async function upImg(id,inp){
 async function saveProd(id){
   const v=k=>$('#'+k+'_'+id).value.trim(),f=k=>parseFloat($('#'+k+'_'+id).value);
   if(!v('ne')||isNaN(f('pr'))||isNaN(f('sk'))||!(f('mq')>0)||!(f('stp')>0))return toast('নাম, দাম, স্টক, ন্যূনতম পরিমাণ ও বাড়ার ধাপ ঠিকমতো লিখুন');
-  const r=await sb.from('products').update({name_en:v('ne'),name_bn:v('nb')||null,category_id:v('ct'),unit:v('un'),price:f('pr'),mrp:isNaN(f('mp'))?null:f('mp'),stock:f('sk'),min_qty:f('mq'),step:f('stp'),is_active:$('#ac_'+id).checked}).eq('id',id);
+  const r=await sb.from('products').update({name_en:v('ne'),name_bn:v('nb')||null,category_id:v('ct'),unit:v('un'),price:f('pr'),mrp:isNaN(f('mp'))?null:f('mp'),stock:f('sk'),min_qty:f('mq'),step:f('stp'),shop_id:v('sh')||null,is_active:$('#ac_'+id).checked}).eq('id',id);
   if(fail(r))return;await loadAll();render();toast('সেভ হয়েছে ✅');
 }
 async function delProd(id){
@@ -186,8 +190,31 @@ async function delProd(id){
 async function addProd(){
   const v=id=>$('#'+id).value.trim(),f=id=>parseFloat($('#'+id).value);
   if(!v('n_en')||isNaN(f('n_pr'))||isNaN(f('n_sk')))return toast('ইংরেজি নাম, দাম ও স্টক দিন');
-  const r=await sb.from('products').insert({category_id:v('n_cat'),name_en:v('n_en'),name_bn:v('n_bn')||null,unit:v('n_un'),min_qty:f('n_mq')||1,step:f('n_st')||1,price:f('n_pr'),mrp:isNaN(f('n_mrp'))?null:f('n_mrp'),stock:f('n_sk')});
+  const r=await sb.from('products').insert({category_id:v('n_cat'),name_en:v('n_en'),name_bn:v('n_bn')||null,unit:v('n_un'),min_qty:f('n_mq')||1,step:f('n_st')||1,price:f('n_pr'),mrp:isNaN(f('n_mrp'))?null:f('n_mrp'),stock:f('n_sk'),shop_id:v('n_shop')||null});
   if(fail(r))return;await loadAll();render();toast('পণ্য যোগ হয়েছে ✅');
+}
+function riderSel(o){return `<select onchange="assign('${o.id}',this.value)"><option value="">ডেলিভারি পার্টনার বেছে নিন</option>${A.riders.filter(r=>r.is_active||r.user_id===o.rider_id).map(r=>`<option value="${r.user_id}" ${o.rider_id===r.user_id?'selected':''}>${esc(r.name)}</option>`).join('')}</select>`}
+async function assign(id,v){if(fail(await sb.from('orders').update({rider_id:v||null}).eq('id',id)))return;await loadAll();render();toast(v?'রাইডার ঠিক হয়েছে ✅':'রাইডার সরানো হয়েছে')}
+async function addRider(){const ph=$('#rd_ph').value.trim();if(!/^\d{10}$/.test(ph))return toast('১০ সংখ্যার মোবাইল নম্বর দিন');if(fail(await sb.rpc('add_rider',{p_phone:ph})))return;await loadAll();render();toast('রাইডার যোগ হয়েছে ✅')}
+async function toggleRider(id,on){if(fail(await sb.from('riders').update({is_active:on}).eq('user_id',id)))return;await loadAll();render()}
+async function addShop(){const ph=$('#sh_ph').value.trim(),nm=$('#sh_nm').value.trim();if(!nm||!/^\d{10}$/.test(ph))return toast('দোকানের নাম ও ১০ সংখ্যার নম্বর দিন');if(fail(await sb.rpc('add_shop',{p_phone:ph,p_name:nm})))return;await loadAll();render();toast('দোকান যোগ হয়েছে ✅')}
+async function toggleShop(id,on){if(fail(await sb.from('shops').update({is_active:on}).eq('id',id)))return;await loadAll();render()}
+async function loadHist(){
+  const fe=$('#h_from');if(fe){A.hf=fe.value;A.ht=$('#h_to').value}
+  const r=await sb.from('orders').select('*,order_items(*),profiles(name,phone)').gte('created_at',A.hf+'T00:00:00+05:30').lte('created_at',A.ht+'T23:59:59+05:30').order('created_at',{ascending:false}).limit(500);
+  if(fail(r))return;A.hist=r.data;render();
+}
+const amt=o=>+(o.final_total!=null?o.final_total:o.total);
+function histRow(o){
+  const a=o.address_snapshot||{},p=o.profiles||{};
+  return `<details class="card"><summary><b>#${bn(o.order_no)}</b> · ${new Date(o.created_at).toLocaleDateString('bn-IN',{day:'numeric',month:'short'})} · ${esc(p.name||'')} · <b>${rs(amt(o))}</b> <span class="tag ${o.status}">${ST[o.status]}</span></summary>
+  <div style="margin-top:8px">${p.phone?`<a href="tel:+91${esc(p.phone)}">📞 ${esc(p.phone)}</a>`:''} <small>${esc(addrText(a))}</small>
+  ${(o.order_items||[]).map(i=>`<div class="sp"><span>${esc(i.product_name)} × ${num(i.final_qty==null?i.ordered_qty:i.final_qty)} ${U[i.unit]}</span><span>${rs(i.price*(i.final_qty==null?i.ordered_qty:i.final_qty))}</span></div>`).join('')}
+  <small>${o.payment_method==='cod'?'ক্যাশ অন ডেলিভারি':'UPI'} · ${o.payment_status==='paid'?'টাকা পাওয়া গেছে':'টাকা বাকি'}${o.rider_id&&A.riders.find(r=>r.user_id===o.rider_id)?' · রাইডার: '+esc(A.riders.find(r=>r.user_id===o.rider_id).name):''}</small></div></details>`;
+}
+function vHist(){
+  const h=A.hist,d=h?h.filter(o=>o.status==='delivered'):[],sum=d.reduce((a,o)=>a+amt(o),0),due=d.filter(o=>o.payment_status!=='paid').reduce((a,o)=>a+amt(o),0);
+  return `<div class="card"><div class="g2"><label><small>থেকে</small><input id="h_from" type="date" value="${A.hf}"></label><label><small>পর্যন্ত</small><input id="h_to" type="date" value="${A.ht}"></label></div><button class="btn big" onclick="loadHist()">ইতিহাস দেখান</button></div>`+(h?`<div class="card"><div class="sp"><span>ডেলিভারি হয়েছে</span><b>${bn(d.length)} টি</b></div><div class="sp"><span>মোট বিক্রি</span><b>${rs(sum)}</b></div><div class="sp"><span>টাকা পাওয়া বাকি</span><b>${rs(due)}</b></div><div class="sp"><span>বাতিল</span><b>${bn(h.filter(o=>o.status==='cancelled').length)} টি</b></div></div>`+(h.length?h.map(histRow).join(''):'<div style="text-align:center;color:var(--mut);padding:30px">এই সময়ে কোনো অর্ডার নেই</div>'):'<div style="text-align:center;color:var(--mut);padding:30px">লোড হচ্ছে…</div>');
 }
 let ac;
 function beep(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();[0,.3,.6].forEach(t=>{const o=ac.createOscillator(),g=ac.createGain();o.connect(g);g.connect(ac.destination);o.frequency.value=880;g.gain.value=.3;o.start(ac.currentTime+t);o.stop(ac.currentTime+t+.18)});if(navigator.vibrate)navigator.vibrate([300,150,300])}catch(e){}}
@@ -204,7 +231,13 @@ function vSet(){
   <label><small>ডেলিভারি চার্জ (₹)</small><input id="s_fee" type="number" value="${s.delivery_fee}"></label>
   <label><small>এর বেশি অর্ডারে ডেলিভারি ফ্রি (₹)</small><input id="s_free" type="number" value="${s.free_delivery_above}"></label>
   <label><small>UPI ID (যেমন name@upi), কাস্টমার এই ID-তে পে করবে</small><input id="s_upi" value="${esc(s.upi_id||'')}" placeholder="name@upi"></label>
-  <button class="btn big" onclick="saveSet()">সেভ করুন</button></div>`;
+  <button class="btn big" onclick="saveSet()">সেভ করুন</button></div>
+  <div class="card"><h3>ডেলিভারি পার্টনার</h3>${A.riders.map(r=>`<div class="sp"><span>${esc(r.name)} <small>${esc(r.phone||'')}</small></span><button class="btn ${r.is_active?'d':'s'}" style="margin:0" onclick="toggleRider('${r.user_id}',${!r.is_active})">${r.is_active?'বন্ধ করুন':'চালু করুন'}</button></div>`).join('')}
+  <input id="rd_ph" type="tel" inputmode="numeric" maxlength="10" placeholder="রাইডারের মোবাইল নম্বর (১০ সংখ্যা)">
+  <button class="btn big" onclick="addRider()">রাইডার যোগ করুন</button><small>রাইডারকে আগে দোকানের অ্যাপে ওই নম্বর দিয়ে সাইন আপ করতে হবে।</small></div>
+  <div class="card"><h3>সরবরাহকারী দোকান</h3>${(A.shops||[]).map(x=>`<div class="sp"><span>${esc(x.name)} <small>${esc(x.phone||'')}</small></span><button class="btn ${x.is_active?'d':'s'}" style="margin:0" onclick="toggleShop('${x.id}',${!x.is_active})">${x.is_active?'বন্ধ করুন':'চালু করুন'}</button></div>`).join('')}
+  <input id="sh_nm" placeholder="দোকানের নাম"><input id="sh_ph" type="tel" inputmode="numeric" maxlength="10" placeholder="দোকান মালিকের মোবাইল নম্বর (১০ সংখ্যা)">
+  <button class="btn big" onclick="addShop()">দোকান যোগ করুন</button><small>মালিককে আগে কাস্টমার লিংকে ওই নম্বর দিয়ে সাইন আপ করতে হবে। তারপর পণ্য এডিটে গিয়ে প্রতিটা পণ্যের দোকান বেছে দিন।</small></div>`;
 }
 async function saveSet(){
   const f=id=>parseFloat($('#'+id).value);
@@ -217,7 +250,8 @@ function render(){
   if(!A.user){$('#nav').style.display='none';$('#app').innerHTML=vLogin();return}
   if(!A.admin){$('#nav').style.display='none';$('#app').innerHTML=`<div class="card"><h3>এই অ্যাকাউন্ট অ্যাডমিন নয়</h3><p>${esc(A.user.email)} কে অ্যাডমিন করতে Supabase SQL Editor-এ নির্দেশ অনুযায়ী লাইনটি চালান।</p></div>`;return}
   $('#nav').style.display='flex';nav();
-  $('#app').innerHTML=({orders:vOrders,prods:vProds,set:vSet})[A.tab]();
+  $('#app').innerHTML=({orders:vOrders,hist:vHist,prods:vProds,set:vSet})[A.tab]();
+  if(A.tab==='hist'&&A.hist===null&&!A.lh){A.lh=1;loadHist().finally(()=>A.lh=0)}
 }
 async function boot(){
   const {data}=await sb.auth.getSession();A.user=(data.session&&data.session.user)||null;A.admin=false;
