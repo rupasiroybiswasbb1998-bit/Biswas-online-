@@ -150,9 +150,9 @@ async function cancelOrder(id){
 const unitOpts=sel=>Object.keys(U).map(k=>`<option value="${k}" ${k===sel?'selected':''}>${U[k]}</option>`).join('');
 function prodCard(p){
   const id=p.id,u=U[p.unit];
-  return `<div class="card"><div class="sp" style="justify-content:flex-start;gap:12px"><div class="thumb">${p.image_url?`<img src="${esc(p.image_url)}" alt="">`:'🖼'}</div>
+  return `<div class="card">${p.shop_out?'<small style="color:var(--red)">🏪 দোকান বলছে স্টক নেই</small><br>':''}${p.shop_off?'<small style="color:var(--red)">🏪 দোকান আজ বন্ধ</small><br>':''}<div class="sp" style="justify-content:flex-start;gap:12px"><div class="thumb">${p.image_url?`<img src="${esc(p.image_url)}" alt="">`:'🖼'}</div>
   <label class="btn s" style="margin:0">📷 ${p.image_url?'ছবি বদলান':'ছবি যোগ করুন'}<input type="file" accept="image/*" hidden onchange="upImg('${id}',this)"></label>
-  <label style="margin-left:auto"><small>চালু</small> <input type="checkbox" id="ac_${id}" ${p.is_active?'checked':''}></label></div>
+  <div style="margin-left:auto;text-align:right"><label><small>চালু</small> <input type="checkbox" id="ac_${id}" ${p.is_active?'checked':''}></label><br><label><small>⚡ ১০ মিনিট</small> <input type="checkbox" id="fa_${id}" ${p.is_fast?'checked':''}></label></div></div>
   <input id="nb_${id}" placeholder="বাংলা নাম" value="${esc(p.name_bn||'')}"><input id="ne_${id}" placeholder="ইংরেজি নাম" value="${esc(p.name_en)}">
   <div class="g2"><label><small>ক্যাটাগরি</small><select id="ct_${id}">${A.cats.map(c=>`<option value="${c.id}" ${c.id===p.category_id?'selected':''}>${esc(c.name_bn||c.name_en)}</option>`).join('')}</select></label>
   <label><small>একক</small><select id="un_${id}">${unitOpts(p.unit)}</select></label></div>
@@ -163,7 +163,7 @@ function prodCard(p){
   <button class="btn" onclick="saveProd('${id}')">সেভ করুন</button><button class="btn d" onclick="delProd('${id}')">মুছুন</button></div>`;
 }
 function vProds(){
-  return A.prods.map(prodCard).join('')+`
+  return `<div class="chips"><button class="chip ${A.pf==='fast'?'':'on'}" onclick="A.pf='all';render()">সব পণ্য</button><button class="chip ${A.pf==='fast'?'on':''}" onclick="A.pf='fast';render()">⚡ টেন মিনিট পিকআপ</button></div>`+A.prods.filter(p=>A.pf!=='fast'||p.is_fast).map(prodCard).join('')+`
   <div class="card"><h3>নতুন পণ্য যোগ করুন</h3>
   <select id="n_cat">${A.cats.map(c=>`<option value="${c.id}">${esc(c.name_bn||c.name_en)}</option>`).join('')}</select>
   <input id="n_bn" placeholder="বাংলা নাম"><input id="n_en" placeholder="ইংরেজি নাম">
@@ -172,6 +172,7 @@ function vProds(){
   <div class="g2"><input id="n_mq" type="number" step="0.01" placeholder="ন্যূনতম পরিমাণ (যেমন ০.৫)" value="1"><input id="n_st" type="number" step="0.01" placeholder="কতটা করে বাড়বে" value="1"></div>
   <div class="g2"><input id="n_pr" type="number" step="0.01" placeholder="দাম"><input id="n_mrp" type="number" step="0.01" placeholder="MRP (ঐচ্ছিক)"></div>
   <input id="n_sk" type="number" step="0.01" placeholder="স্টক">
+  <label><input type="checkbox" id="n_fast" style="width:auto" ${A.pf==='fast'?'checked':''}> ⚡ টেন মিনিট পিকআপে রাখুন</label>
   <button class="btn big" onclick="addProd()">পণ্য যোগ করুন</button><small>ছবি দিতে পণ্য যোগ করার পর তালিকা থেকে ছবি যোগ করুন।</small></div>`;
 }
 function shrink(file,max=700){return new Promise((res,rej)=>{
@@ -196,7 +197,7 @@ async function upImg(id,inp){
 async function saveProd(id){
   const v=k=>$('#'+k+'_'+id).value.trim(),f=k=>parseFloat($('#'+k+'_'+id).value);
   if(!v('ne')||isNaN(f('pr'))||isNaN(f('sk'))||!(f('mq')>0)||!(f('stp')>0))return toast('নাম, দাম, স্টক, ন্যূনতম পরিমাণ ও বাড়ার ধাপ ঠিকমতো লিখুন');
-  const r=await sb.from('products').update({name_en:v('ne'),name_bn:v('nb')||null,category_id:v('ct'),unit:v('un'),price:f('pr'),mrp:isNaN(f('mp'))?null:f('mp'),stock:f('sk'),min_qty:f('mq'),step:f('stp'),shop_id:v('sh')||null,is_active:$('#ac_'+id).checked}).eq('id',id);
+  const r=await sb.from('products').update({name_en:v('ne'),name_bn:v('nb')||null,category_id:v('ct'),unit:v('un'),price:f('pr'),mrp:isNaN(f('mp'))?null:f('mp'),stock:f('sk'),min_qty:f('mq'),step:f('stp'),shop_id:v('sh')||null,is_fast:$('#fa_'+id).checked,is_active:$('#ac_'+id).checked}).eq('id',id);
   if(fail(r))return;await loadAll();render();toast('সেভ হয়েছে ✅');
 }
 async function delProd(id){
@@ -208,7 +209,7 @@ async function delProd(id){
 async function addProd(){
   const v=id=>$('#'+id).value.trim(),f=id=>parseFloat($('#'+id).value);
   if(!v('n_en')||isNaN(f('n_pr'))||isNaN(f('n_sk')))return toast('ইংরেজি নাম, দাম ও স্টক দিন');
-  const r=await sb.from('products').insert({category_id:v('n_cat'),name_en:v('n_en'),name_bn:v('n_bn')||null,unit:v('n_un'),min_qty:f('n_mq')||1,step:f('n_st')||1,price:f('n_pr'),mrp:isNaN(f('n_mrp'))?null:f('n_mrp'),stock:f('n_sk'),shop_id:v('n_shop')||null});
+  const r=await sb.from('products').insert({category_id:v('n_cat'),name_en:v('n_en'),name_bn:v('n_bn')||null,unit:v('n_un'),min_qty:f('n_mq')||1,step:f('n_st')||1,price:f('n_pr'),mrp:isNaN(f('n_mrp'))?null:f('n_mrp'),stock:f('n_sk'),shop_id:v('n_shop')||null,is_fast:$('#n_fast').checked});
   if(fail(r))return;await loadAll();render();toast('পণ্য যোগ হয়েছে ✅');
 }
 function riderSel(o){return `<select onchange="assign('${o.id}',this.value)"><option value="">ডেলিভারি পার্টনার বেছে নিন</option>${A.riders.filter(r=>r.is_active||r.user_id===o.rider_id).map(r=>`<option value="${r.user_id}" ${o.rider_id===r.user_id?'selected':''}>${esc(r.name)}</option>`).join('')}</select>`}
@@ -230,6 +231,7 @@ function linksHtml(){
 function pwHtml(){return `<div class="card"><h3>🔑 কারো পাসওয়ার্ড ভুলে গেলে</h3><small>ইমেইলে রিসেট না এলে এখান থেকে নতুন পাসওয়ার্ড বসিয়ে ব্যক্তিকে ফোনে জানিয়ে দিন।</small><input id="pw_em" type="email" placeholder="তার ইমেইল"><input id="pw_new" type="text" placeholder="নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)"><button class="btn big" onclick="setUserPw()">পাসওয়ার্ড বদলান</button></div>`}
 async function setUserPw(){const e=$('#pw_em').value.trim(),p=$('#pw_new').value;if(!e||p.length<6)return toast('ইমেইল ও কমপক্ষে ৬ অক্ষরের পাসওয়ার্ড দিন');if(fail(await sb.rpc('admin_set_password',{p_email:e,p_password:p})))return;$('#pw_new').value='';toast('পাসওয়ার্ড বদলেছে ✅')}
 function shareLink(u){if(navigator.share)navigator.share({url:u}).catch(()=>{});else if(navigator.clipboard){navigator.clipboard.writeText(u);toast('লিংক কপি হয়েছে')}else prompt('লিংক কপি করুন',u)}
+async function editShopAddr(id){const x=A.shops.find(y=>y.id===id);const a=prompt('দোকানের ঠিকানা/বিবরণ (শুধু অ্যাডমিন দেখবে):',x&&x.address||'');if(a===null)return;if(fail(await sb.from('shops').update({address:a.trim()||null}).eq('id',id)))return;await loadAll();render();toast('সেভ হয়েছে ✅')}
 async function addShop(){const ph=$('#sh_ph').value.trim(),nm=$('#sh_nm').value.trim();if(!nm||!/^\d{10}$/.test(ph))return toast('দোকানের নাম ও ১০ সংখ্যার নম্বর দিন');if(fail(await sb.rpc('add_shop',{p_phone:ph,p_name:nm})))return;await loadAll();render();toast('দোকান যোগ হয়েছে ✅')}
 async function toggleShop(id,on){if(fail(await sb.from('shops').update({is_active:on}).eq('id',id)))return;await loadAll();render()}
 async function loadHist(){
@@ -268,7 +270,7 @@ function vSet(){
   <div class="card"><h3>ডেলিভারি পার্টনার</h3>${A.riders.filter(r=>!r.pending).map(r=>`<div class="sp"><span>${esc(r.name)} <small>${esc(r.phone||'')}</small></span><button class="btn ${r.is_active?'d':'s'}" style="margin:0" onclick="toggleRider('${r.user_id}',${!r.is_active})">${r.is_active?'বন্ধ করুন':'চালু করুন'}</button></div>`).join('')}
   <input id="rd_ph" type="tel" inputmode="numeric" maxlength="10" placeholder="রাইডারের মোবাইল নম্বর (১০ সংখ্যা)">
   <button class="btn big" onclick="addRider()">রাইডার যোগ করুন</button><small>রাইডারকে আগে দোকানের অ্যাপে ওই নম্বর দিয়ে সাইন আপ করতে হবে।</small></div>
-  <div class="card"><h3>সরবরাহকারী দোকান</h3>${(A.shops||[]).filter(x=>!x.pending).map(x=>`<div class="sp"><span>${esc(x.name)} <small>${esc(x.phone||'')}</small></span><button class="btn ${x.is_active?'d':'s'}" style="margin:0" onclick="toggleShop('${x.id}',${!x.is_active})">${x.is_active?'বন্ধ করুন':'চালু করুন'}</button></div>`).join('')}
+  <div class="card"><h3>সরবরাহকারী দোকান</h3>${(A.shops||[]).filter(x=>!x.pending).map(x=>`<div class="sp"><span>${x.is_open===false?'🔴':'🟢'} ${esc(x.name)} <small>${esc(x.phone||'')}${x.address?' · '+esc(x.address):''}</small></span><span><button class="btn s" style="margin:0 4px 0 0" onclick="editShopAddr('${x.id}')">ঠিকানা</button><button class="btn ${x.is_active?'d':'s'}" style="margin:0" onclick="toggleShop('${x.id}',${!x.is_active})">${x.is_active?'বন্ধ করুন':'চালু করুন'}</button></span></div>`).join('')}
   <input id="sh_nm" placeholder="দোকানের নাম"><input id="sh_ph" type="tel" inputmode="numeric" maxlength="10" placeholder="দোকান মালিকের মোবাইল নম্বর (১০ সংখ্যা)">
   <button class="btn big" onclick="addShop()">দোকান যোগ করুন</button><small>মালিককে আগে কাস্টমার লিংকে ওই নম্বর দিয়ে সাইন আপ করতে হবে। তারপর পণ্য এডিটে গিয়ে প্রতিটা পণ্যের দোকান বেছে দিন।</small></div>`;
 }

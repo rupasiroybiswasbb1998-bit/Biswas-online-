@@ -31,6 +31,8 @@ a{color:var(--pri);font-weight:600}
 <header><h1>🏪 দোকান প্যানেল</h1><div><button id="bell" onclick="toggleBell()">🔔 বন্ধ</button> <button id="lo" onclick="logout()" style="display:none">লগআউট</button></div></header>
 <main id="app"></main><div id="toast"></div>
 <script>
+const ROLE='shop',WHO='🏪 দোকান',NMPH='দোকানের নাম',WM=['🏪','🧺','🥕','🍗','🥚','🧅','🥔','🛒'];
+
 
 let RECOVERY=/type=recovery/.test(location.hash);
 const sb=supabase.createClient('https://rfkwqzdbqzfyrlqkukib.supabase.co','sb_publishable_MVlmpLwHJ-JZm5V1yUnPEA_cuk0GuP9');
@@ -104,9 +106,8 @@ function gate(){
 }
 function newAlert(n){if(R.prev!==null&&n>R.prev){toast('🔔 নতুন অর্ডার এসেছে!');if(R.sound)beep()}R.prev=n}
 
-const ROLE='shop',WHO='🏪 দোকান',NMPH='দোকানের নাম',WM=['🏪','🧺','🥕','🍗','🥚','🧅','🥔','🛒'];
 async function loadData(){
-  const r=await sb.rpc('shop_orders');R.b=r.data||[];
+  const [r,pp]=await Promise.all([sb.rpc('shop_orders'),sb.rpc('shop_my_products')]);R.b=r.data||[];R.p=pp.data||[];if(R.p.length)R.open=R.p[0].is_open;
   newAlert(new Set(R.b.filter(i=>i.status==='placed'&&!i.accepted).map(i=>i.order_id)).size);
 }
 async function acceptOrder(id){const r=await sb.rpc('shop_accept',{p_order:id});if(r.error)return toast(r.error.message);await refresh();toast('অর্ডার নেওয়া হয়েছে ✅')}
@@ -120,14 +121,21 @@ function prepCard(l){
   const all=l.every(x=>x.ready);
   return `<div class="card"><div class="sp"><b>অর্ডার #${bn(l[0].order_no)}</b><span class="tag">${all?'সব তৈরি ✅':'তৈরি করতে হবে'}</span></div>`+l.map(i=>`<div class="sp" style="padding:8px 0"><span><b>${esc(i.product_name)}</b><br><small>${num(i.qty)} ${U[i.unit]||''}</small></span>${i.ready?`<button class="btn s" style="margin:0;width:auto" onclick="mark('${i.item_id}',false)">✅ তৈরি</button>`:`<button class="btn" style="margin:0;width:auto" onclick="mark('${i.item_id}',true)">তৈরি করেছি</button>`}</div>`).join('')+`</div>`;
 }
+async function toggleOpen(v){const r=await sb.rpc('shop_set_open',{p_open:v});if(r.error)return toast(r.error.message);R.open=v;await refresh();toast(v?'দোকান খোলা, অর্ডার আসবে ✅':'দোকান আজ বন্ধ, নতুন অর্ডার আসবে না')}
+async function toggleOut(id,v){const r=await sb.rpc('shop_set_product',{p_product:id,p_out:v});if(r.error)return toast(r.error.message);await refresh()}
+function prodTab(){
+  const op=R.open!==false;
+  return `<div class="card"><div class="sp"><b>${op?'🟢 দোকান আজ খোলা':'🔴 দোকান আজ বন্ধ'}</b><button class="btn ${op?'s':''}" style="margin:0;width:auto" onclick="toggleOpen(${!op})">${op?'আজ বন্ধ করুন':'আবার খুলুন'}</button></div><small>বন্ধ রাখলে আজ আপনার কোনো অর্ডার আসবে না, ওয়েবসাইটে আপনার পণ্য "দোকান আজ বন্ধ" দেখাবে।</small></div>`+
+  ((R.p||[]).length?R.p.map(p=>`<div class="card sp"><span><b>${esc(p.name)}</b><br><small>${p.out_of_stock?'❌ স্টক নেই':'✅ স্টকে আছে'}</small></span><button class="btn ${p.out_of_stock?'':'s'}" style="margin:0;width:auto" onclick="toggleOut('${p.id}',${!p.out_of_stock})">${p.out_of_stock?'স্টকে আছে করুন':'স্টক শেষ'}</button></div>`).join(''):'<div style="text-align:center;color:var(--mut);padding:30px">আপনার দোকানে এখনো কোনো পণ্য যোগ করা হয়নি। অ্যাডমিনকে বলুন।</div>')+
+  `<small>দাম ও অর্ডারের তথ্য শুধু অ্যাডমিন বদলাতে পারে।</small>`;
+}
 function render(){
   $('#lo').style.display=R.user?'':'none';
   const g=gate();if(g){$('#app').innerHTML=g;return}
   const n=groups(i=>i.status==='placed'),p=groups(i=>i.status!=='placed');
-  $('#app').innerHTML=`<div class="tabs"><button class="${R.tab==='a'?'on':''}" onclick="R.tab='a';render()">🆕 নতুন${n.length?' ('+bn(n.length)+')':''}</button><button class="${R.tab==='b'?'on':''}" onclick="R.tab='b';render()">🧺 তৈরি করতে হবে${p.length?' ('+bn(p.length)+')':''}</button></div>`+
-  (R.tab==='a'?(n.length?n.map(newCard).join(''):'<div style="text-align:center;color:var(--mut);padding:50px">এখন কোনো নতুন অর্ডার নেই</div>'):(p.length?p.map(prepCard).join(''):'<div style="text-align:center;color:var(--mut);padding:50px">তৈরি করার মতো কিছু নেই</div>'));
+  $('#app').innerHTML=`<div class="tabs"><button class="${R.tab==='a'?'on':''}" onclick="R.tab='a';render()">🆕 নতুন${n.length?' ('+bn(n.length)+')':''}</button><button class="${R.tab==='b'?'on':''}" onclick="R.tab='b';render()">🧺 তৈরি${p.length?' ('+bn(p.length)+')':''}</button><button class="${R.tab==='c'?'on':''}" onclick="R.tab='c';render()">📦 আমার পণ্য</button></div>`+
+  (R.tab==='c'?prodTab():R.tab==='a'?(n.length?n.map(newCard).join(''):'<div style="text-align:center;color:var(--mut);padding:50px">এখন কোনো নতুন অর্ডার নেই</div>'):(p.length?p.map(prepCard).join(''):'<div style="text-align:center;color:var(--mut);padding:50px">তৈরি করার মতো কিছু নেই</div>'));
 }
-
 sb.auth.onAuthStateChange(e=>{if(e==='PASSWORD_RECOVERY'){RECOVERY=true;render()}});
 (async()=>{const {data}=await sb.auth.getSession();R.user=(data.session&&data.session.user)||null;await refresh();setInterval(()=>{if(R.user&&R.st==='active')loadData().then(render);else if(R.user&&R.st==='pending')refresh()},10000)})();
 </script></body></html>

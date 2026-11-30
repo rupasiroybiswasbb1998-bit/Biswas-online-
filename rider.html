@@ -31,6 +31,8 @@ a{color:var(--pri);font-weight:600}
 <header><h1>🛵 ডেলিভারি পার্টনার</h1><div><button id="bell" onclick="toggleBell()">🔔 বন্ধ</button> <button id="lo" onclick="logout()" style="display:none">লগআউট</button></div></header>
 <main id="app"></main><div id="toast"></div>
 <script>
+const ROLE='rider',WHO='🛵 ডেলিভারি পার্টনার',NMPH='আপনার নাম',WM=['🛵','📦','🏍️','🧢','📍','🛍️'];
+
 
 let RECOVERY=/type=recovery/.test(location.hash);
 const sb=supabase.createClient('https://rfkwqzdbqzfyrlqkukib.supabase.co','sb_publishable_MVlmpLwHJ-JZm5V1yUnPEA_cuk0GuP9');
@@ -104,10 +106,11 @@ function gate(){
 }
 function newAlert(n){if(R.prev!==null&&n>R.prev){toast('🔔 নতুন অর্ডার এসেছে!');if(R.sound)beep()}R.prev=n}
 
-const ROLE='rider',WHO='🛵 ডেলিভারি পার্টনার',NMPH='আপনার নাম',WM=['🛵','📦','🏍️','🧢','📍','🛍️'];
 async function loadData(){
   const [a,b]=await Promise.all([sb.rpc('rider_available'),sb.rpc('rider_orders')]);
-  R.a=a.data||[];R.b=b.data||[];newAlert(R.a.length);
+  R.a=a.data||[];R.b=b.data||[];
+  try{const m=await sb.rpc('rider_msgs'),mm={};(m.data||[]).forEach(x=>mm[x.order_id]=x.msg);R.b.forEach(o=>o.msg=mm[o.id])}catch(e){}
+  newAlert(R.a.length);
 }
 const items=l=>(l||[]).map(i=>`<div class="sp"><span>${esc(i.name)}</span><span>${num(i.qty)} ${U[i.unit]||''}</span></div>`).join('');
 function availCard(o){
@@ -125,10 +128,19 @@ function card(o){
   <div style="margin-top:8px">${items(o.items)}</div>
   <div class="sp tot"><span>মোট বিল</span><span>${rs(o.total)}</span></div>
   <div class="pay">${paid?'✅ টাকা পাওয়া গেছে':upi?`UPI-তে পে করবেন<br>UPI ID: <b>${esc(o.upi_id||'')}</b>`:`ক্যাশ অন ডেলিভারি, <b>${rs(o.total)}</b> নিতে হবে`}</div>
+  ${done?'':msgBox(o)}
   ${!done&&(o.status==='confirmed'||o.status==='packing')?`<button class="btn big" onclick="act('${o.id}','pickup')">পণ্য নিয়েছি, ডেলিভারিতে বের হলাম</button>`:''}
   ${o.status==='out_for_delivery'?`<button class="btn big" onclick="act('${o.id}','delivered')">ডেলিভারি হয়েছে</button>`:''}
   ${!paid&&o.status==='out_for_delivery'?`<button class="btn s big" onclick="act('${o.id}','paid')">টাকা পেয়েছি</button>`:''}</div>`;
 }
+const fmt=d=>d.toLocaleString('bn-IN',{dateStyle:'medium',timeStyle:'short'});
+function msgBox(o){return `<div class="pay"><b>💬 কাস্টমারকে মেসেজ</b><br><small>${o.msg?'আগের মেসেজ: '+esc(o.msg):'এখনো মেসেজ দেননি'}</small>
+  <div style="display:flex;gap:6px;margin:6px 0">${[10,15,30].map(m=>`<button class="btn s" style="margin:0" onclick="eta('${o.id}',${m})">${bn(m)} মিনিট</button>`).join('')}</div>
+  <input id="mt_${o.id}" placeholder="নিজের মেসেজ (যেমন: জ্যামে আছি, একটু দেরি হবে)"><input id="md_${o.id}" type="datetime-local"><small>পৌঁছানোর তারিখ ও সময় (ঐচ্ছিক)</small>
+  <button class="btn s" onclick="sendMsg('${o.id}')">মেসেজ পাঠান</button></div>`}
+async function postMsg(id,t){const r=await sb.rpc('rider_message',{p_order_id:id,p_msg:t});if(r.error)return toast(r.error.message);await refresh();toast('কাস্টমার মেসেজ দেখতে পাবে ✅')}
+function eta(id,m){postMsg(id,'আনুমানিক '+bn(m)+' মিনিটের মধ্যে পৌঁছাব ('+fmt(new Date(Date.now()+m*60000))+')')}
+function sendMsg(id){let t=($('#mt_'+id).value||'').trim();const d=$('#md_'+id).value;if(d)t=(t?t+' — ':'')+'পৌঁছানোর সময়: '+fmt(new Date(d));if(!t)return toast('মেসেজ লিখুন বা সময় বাছুন');postMsg(id,t)}
 async function accept(id){
   const r=await sb.rpc('rider_accept',{p_order_id:id});
   if(r.error){await refresh();return toast(r.error.message)}

@@ -79,6 +79,9 @@ header{background:linear-gradient(90deg,var(--g1),var(--g2));color:#fff}
 .pr{color:var(--cc);font-size:18px}
 .st{background:linear-gradient(90deg,var(--g1),var(--g2))}
 nav button.on{color:var(--g2)}
+.fast{display:flex;justify-content:space-between;align-items:center;gap:8px;background:linear-gradient(90deg,#ff9800,#e8590c);color:#fff;border-radius:14px;padding:12px 14px;margin:6px 0 10px;font-weight:700;box-shadow:0 3px 10px #e8590c55;cursor:pointer}
+.fast small{color:#fff;opacity:.95;font-weight:500;display:block}
+.fast span{font-size:30px}
 </style>
 </head>
 <body>
@@ -115,6 +118,7 @@ async function loadCat(){
     sb.from('delivery_settings').select('*').eq('id',1).maybeSingle()]);
   if(c.error||p.error)toast('পণ্যের তালিকা আনতে সমস্যা হয়েছে, পেজ রিফ্রেশ করুন');
   S.cats=c.data||[];S.prods=p.data||[];if(s.data)S.set=s.data;
+  try{const sp=await sb.from('shop_public').select('*');S.shops={};(sp.data||[]).forEach(x=>S.shops[x.id]=x.name)}catch(e){}
   for(const id in S.cart)if(!S.prods.find(x=>x.id===id))delete S.cart[id];save();
 }
 async function loadMine(){
@@ -123,7 +127,10 @@ async function loadMine(){
     sb.from('addresses').select('*').eq('user_id',S.user.id).order('created_at',{ascending:false}),
     sb.from('orders').select('*,order_items(*)').eq('user_id',S.user.id).order('created_at',{ascending:false}).limit(30)]);
   S.addrs=a.data||[];S.orders=o.data||[];
+  try{const ri=await sb.rpc('my_rider_info');S.ri={};(ri.data||[]).forEach(x=>S.ri[x.order_id]=x)}catch(e){S.ri={}}
 }
+const shopN=p=>S.shops&&p.shop_id?S.shops[p.shop_id]:'';
+function riderBox(o){const r=S.ri&&S.ri[o.id];if(!r&&!o.rider_msg)return '';return `<div class="card" style="margin:8px 0">${r?`🛵 <b>${esc(r.rider_name)}</b> <a href="tel:+91${esc(r.rider_phone||'')}">📞 ${esc(r.rider_phone||'')}</a>`:''}${o.rider_msg?`<div style="margin-top:4px">💬 ${esc(o.rider_msg)}</div>`:''}</div>`}
 const items=()=>Object.entries(S.cart).map(([id,q])=>({p:S.prods.find(x=>x.id===id),q})).filter(x=>x.p);
 const sub=()=>items().reduce((a,x)=>a+Math.round(x.p.price*x.q*100)/100,0);
 const fee=()=>sub()>=+S.set.free_delivery_above?0:+S.set.delivery_fee;
@@ -137,13 +144,13 @@ function chg(id,d){
 }
 const stepper=p=>`<div class="st"><button onclick="chg('${p.id}',-1)">−</button><span>${num(S.cart[p.id])} ${U[p.unit]}</span><button onclick="chg('${p.id}',1)">+</button></div>`;
 function card(p){
-  const out=+p.stock<+p.min_qty,cat=S.cats.find(c=>c.id===p.category_id),em=EM[cat&&cat.name_en]||'🛒';
+  const out=+p.stock<+p.min_qty||p.shop_out||p.shop_off,cat=S.cats.find(c=>c.id===p.category_id),em=EM[cat&&cat.name_en]||'🛒';
   const mq=(p.unit==='piece'||p.unit==='pack')?'':`<small>ন্যূনতম ${num(p.min_qty)} ${U[p.unit]}</small>`;
-  const ctl=out?'<small>স্টক নেই</small>':S.cart[p.id]?stepper(p):`<button class="btn add" onclick="chg('${p.id}',1)">যোগ করুন</button>`;
-  return `<div class="pc c-${esc((cat&&cat.name_en||'').toLowerCase())}"><div class="img">${p.image_url?`<img src="${esc(p.image_url)}" alt="" loading="lazy">`:em}</div><b>${esc(nm(p))}</b><small>${esc(p.name_en)}</small><div class="pr">${rs(p.price)}<small> / ${U[p.unit]}</small>${+p.mrp>+p.price?`<s>${rs(p.mrp)}</s>`:''}</div>${mq}${ctl}</div>`;
+  const ctl=out?'<small>'+(p.shop_off?'দোকান আজ বন্ধ':'স্টক নেই')+'</small>':S.cart[p.id]?stepper(p):`<button class="btn add" onclick="chg('${p.id}',1)">যোগ করুন</button>`;
+  return `<div class="pc c-${esc((cat&&cat.name_en||'').toLowerCase())}"><div class="img">${p.image_url?`<img src="${esc(p.image_url)}" alt="" loading="lazy">`:em}</div><b>${p.is_fast?'⚡ ':''}${esc(nm(p))}</b><small>${esc(p.name_en)}${shopN(p)?' · 🏪 '+esc(shopN(p)):''}</small><div class="pr">${rs(p.price)}<small> / ${U[p.unit]}</small>${+p.mrp>+p.price?`<s>${rs(p.mrp)}</s>`:''}</div>${mq}${ctl}</div>`;
 }
 function drawGrid(){
-  const q=S.q.toLowerCase(),l=S.prods.filter(p=>(S.cat==='all'||p.category_id===S.cat)&&(!q||(p.name_en+(p.name_bn||'')).toLowerCase().includes(q)));
+  const q=S.q.toLowerCase(),l=S.prods.filter(p=>(S.cat==='all'||(S.cat==='fast'?p.is_fast:p.category_id===S.cat))&&(!q||(p.name_en+(p.name_bn||'')).toLowerCase().includes(q)));
   $('#grid').innerHTML=l.length?l.map(card).join(''):'<div class="empty" style="grid-column:1/-1">কোনো পণ্য পাওয়া যায়নি</div>';
 }
 function drawNav(){
@@ -153,8 +160,9 @@ function go(t){S.tab=t;render();scrollTo(0,0);if(t==='orders'&&S.user)loadMine()
 
 function vHome(){
   return `${S.set.is_open?'':'<div class="closed">দোকান এখন বন্ধ আছে, এখন অর্ডার নেওয়া হচ্ছে না।</div>'}
+  <div class="fast" onclick="S.cat='fast';render()"><div>⚡ টেন মিনিট পিকআপ<small>১০-১৫ মিনিটে ডেলিভারি</small></div><span>🛵</span></div>
   <input type="search" placeholder="পণ্য খুঁজুন…" value="${esc(S.q)}" oninput="S.q=this.value;drawGrid()">
-  <div class="chips"><button class="chip ${S.cat==='all'?'on':''}" onclick="S.cat='all';render()">সব</button>${S.cats.map(c=>`<button class="chip ${S.cat===c.id?'on':''}" onclick="S.cat='${c.id}';render()">${esc(c.name_bn||c.name_en)}</button>`).join('')}</div>
+  <div class="chips"><button class="chip ${S.cat==='all'?'on':''}" onclick="S.cat='all';render()">সব</button><button class="chip ${S.cat==='fast'?'on':''}" onclick="S.cat='fast';render()">⚡ ১০ মিনিট</button>${S.cats.map(c=>`<button class="chip ${S.cat===c.id?'on':''}" onclick="S.cat='${c.id}';render()">${esc(c.name_bn||c.name_en)}</button>`).join('')}</div>
   <div id="grid" class="grid"></div>`;
 }
 function authBox(msg){
@@ -223,6 +231,7 @@ function vCart(){
   const s=sub(),f=fee(),t=s+f;
   let h='<h2>আপনার কার্ট</h2>'+it.map(x=>`<div class="row"><div class="g"><b>${esc(nm(x.p))}</b><small>${rs(x.p.price)} / ${U[x.p.unit]}</small></div>${stepper(x.p)}<div class="amt">${rs(x.p.price*x.q)}</div></div>`).join('');
   h+=`<div class="card"><div class="sp"><span>পণ্যের দাম</span><span>${rs(s)}</span></div><div class="sp"><span>ডেলিভারি চার্জ</span><span>${f?rs(f):'ফ্রি'}</span></div><div class="sp tot"><span>মোট (আনুমানিক)</span><span>${rs(t)}</span></div><small>চিকেন ও সবজির আসল ওজন অনুযায়ী চূড়ান্ত বিল হবে।</small></div>`;
+  if(it.some(x=>x.p.is_fast))h+='<p style="color:var(--g2);font-weight:600">⚡ টেন মিনিট পিকআপের পণ্য ১০-১৫ মিনিটে পৌঁছাবে।</p>';
   const low=s<+S.set.min_order;
   if(low)h+=`<p class="warn">ন্যূনতম অর্ডার ${rs(S.set.min_order)}। আরও ${rs(S.set.min_order-s)} এর পণ্য যোগ করুন।</p>`;
   if(!S.user)return h+authBox('অর্ডার করতে লগইন করুন');
@@ -251,7 +260,7 @@ function payBtn(o){
 function vOrders(){
   if(!S.user)return authBox('অর্ডার দেখতে লগইন করুন');
   if(!S.orders.length)return `<div class="empty">এখনো কোনো অর্ডার নেই</div>`;
-  return '<h2>আমার অর্ডার</h2>'+S.orders.map(o=>`<div class="card"><div class="sp"><b>অর্ডার #${bn(o.order_no)}</b><span class="tag ${o.status}">${ST[o.status]||o.status}</span></div><small>${new Date(o.created_at).toLocaleString('bn-IN',{dateStyle:'medium',timeStyle:'short'})}</small>${(o.order_items||[]).map(i=>`<div class="sp"><span>${esc(i.product_name)} × ${num(i.final_qty==null?i.ordered_qty:i.final_qty)} ${U[i.unit]}</span></div>`).join('')}<div class="sp tot"><span>${o.final_total!=null?'চূড়ান্ত বিল':'মোট (আনুমানিক)'}</span><span>${rs(o.final_total!=null?o.final_total:o.total)}</span></div>${payBtn(o)}</div>`).join('');
+  return '<h2>আমার অর্ডার</h2>'+S.orders.map(o=>`<div class="card"><div class="sp"><b>অর্ডার #${bn(o.order_no)}</b><span class="tag ${o.status}">${ST[o.status]||o.status}</span></div><small>${new Date(o.created_at).toLocaleString('bn-IN',{dateStyle:'medium',timeStyle:'short'})}</small>${riderBox(o)}${(o.order_items||[]).map(i=>`<div class="sp"><span>${esc(i.product_name)} × ${num(i.final_qty==null?i.ordered_qty:i.final_qty)} ${U[i.unit]}</span></div>`).join('')}<div class="sp tot"><span>${o.final_total!=null?'চূড়ান্ত বিল':'মোট (আনুমানিক)'}</span><span>${rs(o.final_total!=null?o.final_total:o.total)}</span></div>${payBtn(o)}</div>`).join('');
 }
 function vMe(){
   if(!S.user)return authBox();
